@@ -73,7 +73,6 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
     /** What the TV saw on a control connection. */
     class RemoteLog {
         val keys = LinkedBlockingQueue<Pair<Int, Int>>() // key code to direction value
-        val links = LinkedBlockingQueue<String>()
         val configureCode1 = CompletableFuture<Int>()
         val setActive = CompletableFuture<Int>()
         val pong = CompletableFuture<Int>()
@@ -106,7 +105,6 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
                 var seen = 0
                 while (seen < closeWhenKeyCount) {
                     val message = RemoteMessage.parseDelimitedFrom(input) ?: break
-                    if (message.hasRemoteAppLinkLaunchRequest()) log.links.add(message.remoteAppLinkLaunchRequest.appLink)
                     if (message.hasRemoteKeyInject()) {
                         log.keys.add(message.remoteKeyInject.keyCodeValue to message.remoteKeyInject.directionValue)
                         seen++

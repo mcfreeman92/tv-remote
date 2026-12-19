@@ -20,9 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,7 +41,6 @@ fun RemoteApp(viewModel: RemoteViewModel) {
     val bluetoothState by viewModel.bluetooth.state.collectAsStateWithLifecycle()
     val state = if (transport == Transport.WIFI) wifiState else bluetoothState
     val wifi = viewModel.wifi
-    var showClock by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Palette.Background).safeDrawingPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         StatusLine(state)
@@ -56,23 +52,12 @@ fun RemoteApp(viewModel: RemoteViewModel) {
                 is UiState.Setup -> SetupScreen(s, onPair = wifi::pair, onSearchAgain = wifi::searchAgain)
                 is UiState.Pairing -> PairingScreen(s, onSubmit = wifi::submitCode, onCancel = wifi::searchAgain)
                 is UiState.BtSetup -> BluetoothSetupScreen(s, onChoose = viewModel.bluetooth::choose, onRefresh = viewModel.bluetooth::refresh)
-                is UiState.Connecting, is UiState.Disconnected, is UiState.Connected ->
-                    if (showClock) {
-                        DateTimeScreen(
-                            enabled = s is UiState.Connected,
-                            onKey = viewModel::press,
-                            onOpen = viewModel::openOnTv,
-                            onBack = { showClock = false },
-                        )
-                    } else {
-                        RemoteScreen(
-                            enabled = s is UiState.Connected,
-                            forgetText = stringResource(if (transport == Transport.WIFI) R.string.action_forget else R.string.action_forget_bt),
-                            onKey = viewModel::press,
-                            onForget = viewModel::forget,
-                            onDateTime = { showClock = true },
-                        )
-                    }
+                is UiState.Connecting, is UiState.Disconnected, is UiState.Connected -> RemoteScreen(
+                    enabled = s is UiState.Connected,
+                    forgetText = stringResource(if (transport == Transport.WIFI) R.string.action_forget else R.string.action_forget_bt),
+                    onKey = viewModel::press,
+                    onForget = viewModel::forget,
+                )
             }
         }
     }

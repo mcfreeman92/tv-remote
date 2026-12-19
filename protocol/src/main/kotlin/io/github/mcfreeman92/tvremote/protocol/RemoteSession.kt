@@ -1,7 +1,6 @@
 package io.github.mcfreeman92.tvremote.protocol
 
 import com.google.protobuf.InvalidProtocolBufferException
-import io.github.mcfreeman92.tvremote.protocol.proto.RemoteAppLinkLaunchRequest
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteConfigure
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDeviceInfo
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
@@ -95,17 +94,6 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
     }
 
     @Volatile private var features = 0
-
-    /** Whether the TV agreed, when the link was set up, to open links (the `APP_LINK` feature). */
-    val canLaunchLinks: Boolean get() = features and FEATURE_APP_LINK != 0
-
-    /**
-     * Asks the TV to open [link] (an app link such as `market://launch?id=…` or an `intent:` URI). The TV does not
-     * answer: whether it did anything can only be seen on its screen.
-     */
-    fun launchLink(link: String) {
-        write(RemoteMessage.newBuilder().setRemoteAppLinkLaunchRequest(RemoteAppLinkLaunchRequest.newBuilder().setAppLink(link)))
-    }
 
     /** Presses and releases [keyCode] (an Android `KeyEvent.KEYCODE_*`). */
     fun sendKey(keyCode: Int, direction: RemoteDirection = RemoteDirection.SHORT) {
