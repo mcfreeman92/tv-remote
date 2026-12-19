@@ -73,6 +73,42 @@ message RemoteError {
   RemoteMessage message = 2;
 }
 
+// The TV's on-screen keyboard: it tells the client when a text field is focused (with counters the client must echo)
+// and accepts text inserted at the cursor.
+message RemoteAppInfo {
+  int32 counter = 1;
+}
+
+message RemoteTextFieldStatus {
+  int32 counter_field = 1;
+}
+
+message RemoteImeKeyInject {
+  RemoteAppInfo app_info = 1;
+  RemoteTextFieldStatus text_field_status = 2;
+}
+
+message RemoteImeShowRequest {
+  RemoteTextFieldStatus remote_text_field_status = 2;
+}
+
+message RemoteImeObject {
+  int32 start = 1;
+  int32 end = 2;
+  string value = 3;
+}
+
+message RemoteEditInfo {
+  int32 insert = 1;
+  RemoteImeObject text_field_status = 2;
+}
+
+message RemoteImeBatchEdit {
+  int32 ime_counter = 1;
+  int32 field_counter = 2;
+  repeated RemoteEditInfo edit_info = 3;
+}
+
 message RemoteMessage {
   RemoteConfigure remote_configure = 1;
   RemoteSetActive remote_set_active = 2;
@@ -80,5 +116,8 @@ message RemoteMessage {
   RemotePingRequest remote_ping_request = 8;
   RemotePingResponse remote_ping_response = 9;
   RemoteKeyInject remote_key_inject = 10;
+  RemoteImeKeyInject remote_ime_key_inject = 20;
+  RemoteImeBatchEdit remote_ime_batch_edit = 21;
+  RemoteImeShowRequest remote_ime_show_request = 22;
   RemoteStart remote_start = 40;
 }

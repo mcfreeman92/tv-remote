@@ -56,7 +56,15 @@ class BluetoothController(context: Context) : BluetoothLink {
     private val _state = MutableStateFlow<UiState>(UiState.BtSetup(emptyList()))
     override val state: StateFlow<UiState> = _state.asStateFlow()
 
-    private val keys = Channel<Int>(KEY_BUFFER, BufferOverflow.DROP_OLDEST)
+    private sealed interface Out {
+        data class Key(val code: Int) : Out
+        data class Text(val text: String) : Out
+    }
+
+    private val keys = Channel<Out>(KEY_BUFFER, BufferOverflow.DROP_OLDEST)
+
+    /** Over Bluetooth the keyboard is always there once the link is up. */
+    override val canType: StateFlow<Boolean> = MutableStateFlow(true)
 
     // Only touched on `executor`.
     private var started = false
@@ -67,6 +75,8 @@ class BluetoothController(context: Context) : BluetoothLink {
     private var target: BluetoothDevice? = null
     private var retry: Job? = null
     private var sender: Job? = null
+    private var stable: Job? = null // the link is only believed after it has stayed up for a moment
+    private var quickDrops = 0 // times the TV closed the link before it was believed
 
     // ---- Lifecycle -----------------------------------------------------------------------------------
 
@@ -79,7 +89,23 @@ class BluetoothController(context: Context) : BluetoothLink {
         evaluate()
     }
 
-    override fun stop() = executor.execute { shutDown() }
+    /**
+     * While the user is still choosing a TV the phone stays registered as a HID device even if the app is left: pairing
+     * happens in Android's own Bluetooth settings, and the TV only learns that this phone is a remote if the phone
+     * already announces it when they bond. Once a TV is chosen, leaving the app gives the role back.
+     */
+    override fun stop() = executor.execute {
+        val choosing = _state.value.let { it is UiState.BtSetup && it.problem == null }
+        if (registered && choosing) park() else shutDown()
+    }
+
+    private fun park() {
+        started = false
+        runCatching { appContext.unregisterReceiver(receiver) }
+        retry?.cancel()
+        stable?.cancel()
+        stopSender()
+    }
 
     override fun release() = executor.execute { shutDown() }
 
@@ -87,6 +113,7 @@ class BluetoothController(context: Context) : BluetoothLink {
         started = false
         runCatching { appContext.unregisterReceiver(receiver) }
         retry?.cancel()
+        stable?.cancel()
         stopSender()
         target = null
         val hid = proxy
@@ -107,12 +134,17 @@ class BluetoothController(context: Context) : BluetoothLink {
     // ---- Commands from the UI --------------------------------------------------------------------------
 
     override fun press(keyCode: Int) {
-        if (_state.value is UiState.Connected) keys.trySend(keyCode)
+        if (_state.value is UiState.Connected) keys.trySend(Out.Key(keyCode))
+    }
+
+    override fun typeText(text: String) {
+        if (_state.value is UiState.Connected) keys.trySend(Out.Text(text))
     }
 
     override fun choose(address: String) = executor.execute {
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull() ?: return@execute
         store.save(device.address, device.name)
+        quickDrops = 0
         if (registered) beginConnect(device) else evaluate()
     }
 
@@ -123,6 +155,7 @@ class BluetoothController(context: Context) : BluetoothLink {
         store.clear()
         target = null
         retry?.cancel()
+        stable?.cancel()
         stopSender()
         if (device != null) runCatching { proxy?.disconnect(device) }
         setup(null)
@@ -210,12 +243,31 @@ class BluetoothController(context: Context) : BluetoothLink {
 
     // ---- Connection -------------------------------------------------------------------------------------------
 
+    /**
+     * Android says the HID link is up. A TV that does not take the phone for a remote opens it and closes it again at
+     * once, so "connected" is only shown after the link has stayed up for [STABLE_MS].
+     */
     private fun onConnected(device: BluetoothDevice) {
         target = device
         store.save(device.address, device.name)
         retry?.cancel()
-        _state.value = UiState.Connected(labelOf(device))
-        startSender(device)
+        stable?.cancel()
+        _state.value = UiState.Connecting(labelOf(device))
+        stable = scope.launch {
+            delay(STABLE_MS)
+            quickDrops = 0
+            _state.value = UiState.Connected(labelOf(device))
+            startSender(device)
+        }
+    }
+
+    /** The TV keeps closing the link right after opening it: stop retrying and say what to do. */
+    private fun rejectedByTv(device: BluetoothDevice) {
+        store.clear()
+        target = null
+        quickDrops = 0
+        runCatching { proxy?.disconnect(device) }
+        setup(Problem.BtRejected)
     }
 
     /** While the TV is not connected, ask again every few seconds (it may have been off, or out of range). */
@@ -236,14 +288,23 @@ class BluetoothController(context: Context) : BluetoothLink {
         stopSender()
         while (keys.tryReceive().isSuccess) Unit // nothing pressed before this link may leak into it
         sender = scope.launch {
-            for (code in keys) {
-                val key = HidReports.keyFor(code) ?: continue
+            for (out in keys) {
                 val hid = proxy ?: break
                 // Press and release are sent back to back, with no suspension in between: a cancel can never leave a key down.
-                val down = HidReports.press(key)
-                val up = HidReports.release(key)
-                hid.sendReport(device, down.id, down.data)
-                hid.sendReport(device, up.id, up.data)
+                when (out) {
+                    is Out.Key -> {
+                        val key = HidReports.keyFor(out.code) ?: continue
+                        val down = HidReports.press(key)
+                        val up = HidReports.release(key)
+                        hid.sendReport(device, down.id, down.data)
+                        hid.sendReport(device, up.id, up.data)
+                    }
+                    is Out.Text -> for (c in out.text) {
+                        val (down, up) = HidReports.typeChar(c) ?: continue // a US keyboard has no such key: skipped
+                        hid.sendReport(device, down.id, down.data)
+                        hid.sendReport(device, up.id, up.data)
+                    }
+                }
             }
         }
     }
@@ -297,7 +358,10 @@ class BluetoothController(context: Context) : BluetoothLink {
                     _state.value = UiState.Connecting(labelOf(device))
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> if (device == target) {
+                    val closedBeforeBelieved = stable?.isActive == true
+                    stable?.cancel()
                     stopSender()
+                    if (closedBeforeBelieved && ++quickDrops >= MAX_QUICK_DROPS) return rejectedByTv(device)
                     _state.value = UiState.Disconnected(labelOf(device), Problem.BtNoLink)
                     startRetry()
                 }
@@ -357,6 +421,8 @@ class BluetoothController(context: Context) : BluetoothLink {
 
     private companion object {
         const val KEY_BUFFER = 64
+        const val STABLE_MS = 2_000L
+        const val MAX_QUICK_DROPS = 3
         const val FIRST_RETRY_MS = 2_000L
         const val MAX_RETRY_MS = 10_000L
     }

@@ -19,6 +19,7 @@ enum class Problem {
     BtNoPermission,
     BtBusy, // another app holds the phone's HID device role
     BtNoLink, // the TV does not answer over Bluetooth
+    BtRejected, // the TV opens the HID link and closes it at once: it does not take the phone for a remote
 }
 
 /** How far the Wi‑Fi link got: the secure connection opened, and which setup messages the TV sent. Shown to explain a stall. */

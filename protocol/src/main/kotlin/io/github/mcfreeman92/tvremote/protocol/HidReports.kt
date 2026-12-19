@@ -56,6 +56,9 @@ object HidReports {
     // Android KeyEvent.KEYCODE_* values (a stable public ABI), kept as numbers so this module stays pure JVM.
     private const val KEYCODE_HOME = 3
     private const val KEYCODE_BACK = 4
+    private const val KEYCODE_0 = 7
+    private const val KEYCODE_ENTER = 66
+    private const val KEYCODE_DEL = 67
     private const val KEYCODE_DPAD_UP = 19
     private const val KEYCODE_DPAD_DOWN = 20
     private const val KEYCODE_DPAD_LEFT = 21
@@ -89,8 +92,15 @@ object HidReports {
         KEYCODE_MEDIA_PREVIOUS to Key.Consumer(0xB6), // Scan Previous Track
     )
 
+    /** Digits, Enter and Backspace, for the numeric pad. Android key codes 7..16 are 0..9; HID usages 0x1E..0x26 are 1..9, 0x27 is 0. */
+    private val TYPING_KEYS: Map<Int, Key> = buildMap {
+        for (digit in 0..9) put(KEYCODE_0 + digit, Key.Keyboard(if (digit == 0) 0x27 else 0x1D + digit))
+        put(KEYCODE_ENTER, Key.Keyboard(0x28))
+        put(KEYCODE_DEL, Key.Keyboard(0x2A))
+    }
+
     /** The HID key for an Android key code, or null if this link cannot send it. */
-    fun keyFor(androidKeyCode: Int): Key? = KEYS[androidKeyCode]
+    fun keyFor(androidKeyCode: Int): Key? = KEYS[androidKeyCode] ?: TYPING_KEYS[androidKeyCode]
 
     fun press(key: Key): HidReport = when (key) {
         is Key.Keyboard -> HidReport(KEYBOARD_ID, byteArrayOf(0, 0, key.usage.toByte(), 0, 0, 0, 0, 0))
@@ -100,5 +110,43 @@ object HidReports {
     fun release(key: Key): HidReport = when (key) {
         is Key.Keyboard -> HidReport(KEYBOARD_ID, ByteArray(8))
         is Key.Consumer -> HidReport(CONSUMER_ID, ByteArray(2))
+    }
+
+    private const val LEFT_SHIFT = 0x02
+
+    // US keyboard layout: the characters a generic HID keyboard types, as (usage, needs shift).
+    private const val UNSHIFTED_SYMBOLS = "-=[]\\;'`,./"
+    private const val SHIFTED_SYMBOLS = "_+{}|:\"~<>?"
+    private val SYMBOL_USAGES = intArrayOf(0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38)
+    private const val SHIFTED_DIGITS = "!@#$%^&*()" // shift + 1..9, 0
+
+    private fun usageOf(c: Char): Pair<Int, Boolean>? = when (c) {
+        in 'a'..'z' -> (0x04 + (c - 'a')) to false
+        in 'A'..'Z' -> (0x04 + (c - 'A')) to true
+        in '1'..'9' -> (0x1E + (c - '1')) to false
+        '0' -> 0x27 to false
+        ' ' -> 0x2C to false
+        '\n' -> 0x28 to false
+        else -> {
+            val shiftedDigit = SHIFTED_DIGITS.indexOf(c)
+            val plain = UNSHIFTED_SYMBOLS.indexOf(c)
+            val shifted = SHIFTED_SYMBOLS.indexOf(c)
+            when {
+                shiftedDigit >= 0 -> (0x1E + shiftedDigit) to true // "!" is shift+1 … ")" is shift+0 (usage 0x27)
+                plain >= 0 -> SYMBOL_USAGES[plain] to false
+                shifted >= 0 -> SYMBOL_USAGES[shifted] to true
+                else -> null
+            }
+        }
+    }
+
+    /** True if [c] can be typed over HID (plain US keyboard: no accents, no ñ, no emoji). */
+    fun canType(c: Char): Boolean = usageOf(c) != null
+
+    /** The reports that type [c] (key down, key up), or null if a US keyboard has no such key. */
+    fun typeChar(c: Char): Pair<HidReport, HidReport>? {
+        val (usage, shift) = usageOf(c) ?: return null
+        val down = HidReport(KEYBOARD_ID, byteArrayOf(if (shift) LEFT_SHIFT.toByte() else 0, 0, usage.toByte(), 0, 0, 0, 0, 0))
+        return down to HidReport(KEYBOARD_ID, ByteArray(8))
     }
 }

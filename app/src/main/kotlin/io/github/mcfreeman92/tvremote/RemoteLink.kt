@@ -23,6 +23,12 @@ interface RemoteLink {
 
     /** Forgets the chosen TV and goes back to choosing one. */
     fun forget()
+
+    /** True while text typed with [typeText] can reach a text field of the TV. */
+    val canType: StateFlow<Boolean>
+
+    /** Types [text] at the cursor of the TV's focused text field. Ignored unless the link is up and [canType]. */
+    fun typeText(text: String)
 }
 
 /** The Bluetooth link also lets the user pick one of the already paired devices. */

@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 class UnsupportedBluetooth : BluetoothLink {
     override val state: StateFlow<UiState> = MutableStateFlow(UiState.BtSetup(emptyList(), Problem.BtUnsupported))
 
+    override val canType: StateFlow<Boolean> = MutableStateFlow(false)
+
+    override fun typeText(text: String) = Unit
     override fun start() = Unit
     override fun stop() = Unit
     override fun release() = Unit

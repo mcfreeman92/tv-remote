@@ -5,7 +5,10 @@ import io.github.mcfreeman92.tvremote.protocol.proto.ConfigurationAck
 import io.github.mcfreeman92.tvremote.protocol.proto.Options
 import io.github.mcfreeman92.tvremote.protocol.proto.OuterMessage
 import io.github.mcfreeman92.tvremote.protocol.proto.PairingRequestAck
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteAppInfo
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteConfigure
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteImeKeyInject
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteTextFieldStatus
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteMessage
 import io.github.mcfreeman92.tvremote.protocol.proto.RemotePingRequest
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteSetActive
@@ -73,13 +76,14 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
     /** What the TV saw on a control connection. */
     class RemoteLog {
         val keys = LinkedBlockingQueue<Pair<Int, Int>>() // key code to direction value
+        val texts = LinkedBlockingQueue<Triple<String, Int, Int>>() // inserted text, ime counter, field counter
         val configureCode1 = CompletableFuture<Int>()
         val setActive = CompletableFuture<Int>()
         val pong = CompletableFuture<Int>()
     }
 
     /** Control service: the usual handshake, one ping, then logs every key until the client leaves. */
-    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE, silentForMs: Long = 0, sendVolumeLevelBeforeStart: Boolean = false): Pair<RemoteLog, CompletableFuture<Unit>> {
+    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE, silentForMs: Long = 0, sendVolumeLevelBeforeStart: Boolean = false, announceTextField: Boolean = false): Pair<RemoteLog, CompletableFuture<Unit>> {
         val log = RemoteLog()
         val done = async {
             accept().use { socket ->
@@ -100,11 +104,24 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
                     output.flush()
                 }
                 send { setRemoteStart(RemoteStart.newBuilder().setStarted(true)) }
+                if (announceTextField) {
+                    send {
+                        setRemoteImeKeyInject(
+                            RemoteImeKeyInject.newBuilder()
+                                .setAppInfo(RemoteAppInfo.newBuilder().setCounter(5))
+                                .setTextFieldStatus(RemoteTextFieldStatus.newBuilder().setCounterField(9)),
+                        )
+                    }
+                }
                 send { setRemotePingRequest(RemotePingRequest.newBuilder().setVal1(pingValue)) }
                 log.pong.complete(RemoteMessage.parseDelimitedFrom(input)!!.remotePingResponse.val1)
                 var seen = 0
                 while (seen < closeWhenKeyCount) {
                     val message = RemoteMessage.parseDelimitedFrom(input) ?: break
+                    if (message.hasRemoteImeBatchEdit()) {
+                        val edit = message.remoteImeBatchEdit
+                        log.texts.add(Triple(edit.getEditInfo(0).textFieldStatus.value, edit.imeCounter, edit.fieldCounter))
+                    }
                     if (message.hasRemoteKeyInject()) {
                         log.keys.add(message.remoteKeyInject.keyCodeValue to message.remoteKeyInject.directionValue)
                         seen++

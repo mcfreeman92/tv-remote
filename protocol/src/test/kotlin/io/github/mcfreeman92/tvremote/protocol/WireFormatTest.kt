@@ -4,6 +4,9 @@ import io.github.mcfreeman92.tvremote.protocol.proto.Options
 import io.github.mcfreeman92.tvremote.protocol.proto.OuterMessage
 import io.github.mcfreeman92.tvremote.protocol.proto.PairingRequest
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteEditInfo
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteImeBatchEdit
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteImeObject
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteKeyInject
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteMessage
 import io.github.mcfreeman92.tvremote.protocol.proto.RemotePingRequest
@@ -30,6 +33,22 @@ class WireFormatTest {
             .setRemoteKeyInject(RemoteKeyInject.newBuilder().setKeyCodeValue(19).setDirection(RemoteDirection.SHORT))
             .build()
         assertArrayEquals(bytes(0x06, 0x52, 0x04, 0x08, 0x13, 0x10, 0x03), delimited(press))
+    }
+
+    @Test
+    fun insertedTextIsEncodedAsTheTvExpects() {
+        // remote_ime_batch_edit = field 21 (tag 0xAA 0x01) { ime_counter 5, field_counter 9,
+        //   edit_info[ { insert 1, text_field_status { start 2, end 2, value "hi" } } ] }
+        val edit = RemoteMessage.newBuilder().setRemoteImeBatchEdit(
+            RemoteImeBatchEdit.newBuilder().setImeCounter(5).setFieldCounter(9).addEditInfo(
+                RemoteEditInfo.newBuilder().setInsert(1)
+                    .setTextFieldStatus(RemoteImeObject.newBuilder().setStart(2).setEnd(2).setValue("hi")),
+            ),
+        ).build()
+        assertArrayEquals(
+            bytes(0x15, 0xAA, 0x01, 0x12, 0x08, 0x05, 0x10, 0x09, 0x1A, 0x0C, 0x08, 0x01, 0x12, 0x08, 0x08, 0x02, 0x10, 0x02, 0x1A, 0x02, 0x68, 0x69),
+            delimited(edit),
+        )
     }
 
     @Test

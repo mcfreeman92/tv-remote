@@ -2,6 +2,9 @@ package io.github.mcfreeman92.tvremote.protocol
 
 import com.google.protobuf.InvalidProtocolBufferException
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteConfigure
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteEditInfo
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteImeBatchEdit
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteImeObject
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDeviceInfo
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteKeyInject
@@ -62,6 +65,7 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
                         message.hasRemoteSetActive() -> "set_active"
                         message.hasRemoteStart() -> "start"
                         message.hasRemoteError() -> "error"
+                        message.hasRemoteImeKeyInject() || message.hasRemoteImeShowRequest() || message.hasRemoteImeBatchEdit() -> "ime"
                         else -> "other(${firstFieldNumber(message.toByteArray())})"
                     },
                 )
@@ -88,12 +92,71 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
                     socket.soTimeout = IDLE_TIMEOUT_MS // the TV pings every ~5 s: silence for this long means the link is dead
                     onReady()
                 }
+                message.hasRemoteImeKeyInject() -> {
+                    val inject = message.remoteImeKeyInject
+                    if (inject.appInfo.counter != 0) {
+                        imeCounter = inject.appInfo.counter
+                        hasImeCounter = true
+                    }
+                    if (inject.textFieldStatus.counterField != 0) {
+                        imeFieldCounter = inject.textFieldStatus.counterField
+                        hasImeFieldCounter = true
+                    }
+                    announceTextField()
+                }
+                message.hasRemoteImeShowRequest() -> {
+                    val counter = message.remoteImeShowRequest.remoteTextFieldStatus.counterField
+                    if (counter != 0) {
+                        imeFieldCounter = counter
+                        hasImeFieldCounter = true
+                    }
+                    announceTextField()
+                }
+                message.hasRemoteImeBatchEdit() -> {
+                    // The counters of the batch edit are only a fallback when the field announced none of its own.
+                    if (!hasImeCounter) imeCounter = message.remoteImeBatchEdit.imeCounter
+                    if (!hasImeFieldCounter) imeFieldCounter = message.remoteImeBatchEdit.fieldCounter
+                    announceTextField()
+                }
                 message.hasRemoteError() -> if (!ready) throw TvRemoteException.ProtocolError("The TV reported an error while connecting")
             }
         }
     }
 
     @Volatile private var features = 0
+
+    @Volatile private var imeCounter = 0
+    @Volatile private var imeFieldCounter = 0
+    @Volatile private var hasImeCounter = false
+    @Volatile private var hasImeFieldCounter = false
+
+    /** True once the TV has said a text field has focus (it needs the keyboard feature, which this client enables). */
+    @Volatile var textFieldHeard = false
+        private set
+
+    /** Called (on the reading thread) every time the TV announces a text field. */
+    @Volatile var onTextField: (() -> Unit)? = null
+
+    private fun announceTextField() {
+        textFieldHeard = true
+        onTextField?.invoke()
+    }
+
+    /**
+     * Inserts [text] at the cursor of the TV's focused text field. The TV does not answer: it ignores the text if no
+     * field has focus. Call it only after [textFieldHeard] is true.
+     */
+    fun sendText(text: String) {
+        if (text.isEmpty()) return
+        val edit = RemoteEditInfo.newBuilder()
+            .setInsert(1)
+            .setTextFieldStatus(RemoteImeObject.newBuilder().setStart(text.length).setEnd(text.length).setValue(text))
+        write(
+            RemoteMessage.newBuilder().setRemoteImeBatchEdit(
+                RemoteImeBatchEdit.newBuilder().setImeCounter(imeCounter).setFieldCounter(imeFieldCounter).addEditInfo(edit),
+            ),
+        )
+    }
 
     /** Presses and releases [keyCode] (an Android `KeyEvent.KEYCODE_*`). */
     fun sendKey(keyCode: Int, direction: RemoteDirection = RemoteDirection.SHORT) {
@@ -124,16 +187,17 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
     companion object {
         const val FEATURE_PING = 1
         const val FEATURE_KEY = 2
+        const val FEATURE_IME = 4
         const val FEATURE_POWER = 32
         const val FEATURE_VOLUME = 64
         const val FEATURE_APP_LINK = 512
 
         /**
-         * The features the reference client enables by default (minus the on-screen keyboard and voice, which this
-         * remote does not use). POWER and APP_LINK are only *enabled* here, never used: the TV reports its on/off state
+         * The features the reference client enables by default (minus voice, which this remote does not use). IME is what
+         * makes the TV announce its focused text fields, so text can be typed from the phone. POWER and APP_LINK are only *enabled* here, never used: the TV reports its on/off state
          * (the `start` message that makes the link ready) as part of them. There is still no power button.
          */
-        private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_POWER or FEATURE_VOLUME or FEATURE_APP_LINK
+        private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_IME or FEATURE_POWER or FEATURE_VOLUME or FEATURE_APP_LINK
 
         /** The field number of the first field of a serialized message (for naming a message we have no definition for). */
         private fun firstFieldNumber(bytes: ByteArray): Long {

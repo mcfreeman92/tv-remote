@@ -35,12 +35,13 @@
     <string name="problem_bt_off">El Bluetooth está apagado.</string>
     <string name="problem_bt_no_permission">Falta el permiso de Bluetooth («Dispositivos cercanos»).</string>
     <string name="problem_bt_busy">Otra app está usando el mando Bluetooth del móvil. Ciérrala e inténtalo de nuevo.</string>
+    <string name="problem_bt_rejected">La tele abre el enlace y lo cierra al instante: no reconoce el móvil como mando. Olvida el móvil en los accesorios de la tele y la tele en el Bluetooth del móvil, y empareja de nuevo desde aquí.</string>
     <string name="problem_bt_no_link">La tele no responde por Bluetooth. ¿Está encendida, cerca y con el Bluetooth activo?</string>
     <string name="bt_title">Conecta por Bluetooth</string>
     <string name="bt_permission_why">Para hablar con la tele por Bluetooth, Android pide el permiso «Dispositivos cercanos». Solo se usa para eso.</string>
     <string name="bt_how">El móvil se presenta a la tele como un teclado y un mando Bluetooth. No hace falta que estén en la misma red Wi‑Fi.</string>
-    <string name="bt_step1">En la tele: Ajustes → Mandos y accesorios → Añadir accesorio (deja esa pantalla abierta).</string>
-    <string name="bt_step2">En el móvil: abre los ajustes de Bluetooth y toca la tele cuando aparezca (o elige el móvil desde la tele). Acepta en los dos lados.</string>
+    <string name="bt_step1">Si ya habías emparejado antes: borra el móvil en la tele (Mandos y accesorios) y olvida la tele en el Bluetooth del móvil.</string>
+    <string name="bt_step2">Con esta app abierta, en la tele: Ajustes → Mandos y accesorios → Añadir accesorio. En el móvil, pulsa el botón de abajo, toca la tele y acepta en los dos lados. La app tiene que haber estado abierta antes de emparejar: así la tele sabe que el móvil es un mando.</string>
     <string name="bt_step3">Vuelve aquí y toca la tele en la lista. Solo hay que emparejar una vez.</string>
     <string name="bt_paired">Dispositivos emparejados</string>
     <string name="bt_none">No hay ninguno. Empareja primero la tele con los pasos de arriba.</string>
@@ -74,6 +75,27 @@
     <string name="pairing_code_label">Código</string>
     <string name="action_confirm">Confirmar</string>
     <string name="action_cancel">Cancelar</string>
+
+    <string name="action_back_to_remote">Volver al mando</string>
+
+    <!-- Typing -->
+    <string name="action_text">Teclado</string>
+    <string name="action_numbers">Números</string>
+    <string name="typing_title_text">Escribir en la tele</string>
+    <string name="typing_title_numbers">Teclear números</string>
+    <string name="typing_sent_label">Lo que se escribe en la tele</string>
+    <string name="typing_empty">Aún no has escrito nada</string>
+    <string name="typing_field_text">Escribe aquí</string>
+    <string name="typing_field_numbers">Solo números</string>
+    <string name="typing_hint_offline">Sin conexión con la tele: no se puede escribir.</string>
+    <string name="typing_hint_wifi_no_field">En la tele, ve hasta un campo de texto y pulsa OK. Cuando la tele lo anuncie podrás escribir aquí.</string>
+    <string name="typing_hint_ready">Lo que escribas aquí se envía a la tele mientras tecleas.</string>
+    <string name="typing_hint_numbers">Cada número se envía como una tecla: sirve también para un PIN o un canal.</string>
+    <string name="typing_hint_bluetooth">Por Bluetooth se escribe como con un teclado de PC: sin acentos ni ñ.</string>
+    <string name="typing_skipped">No se pueden enviar por Bluetooth y se omiten: %1$s</string>
+    <string name="action_enter">Intro</string>
+    <string name="action_delete_all">Borrar todo</string>
+    <string name="action_backspace">Borrar un carácter</string>
 
     <!-- Remote -->
     <string name="action_forget">Olvidar esta tele y emparejar de nuevo</string>

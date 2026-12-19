@@ -22,6 +22,25 @@ Se dibujan como un mando convencional: cruceta redonda con OK en el centro, bala
 con iconos. La tecla de cada hueco está en una sola constante, `REMOTE_BUTTONS`, en
 `app/src/main/kotlin/.../RemoteButtons.kt`.
 
+## Escribir en la tele
+
+Dos botones bajo la cruceta abren la escritura con el teclado del móvil:
+
+- **Aa Teclado:** el teclado normal (letras, con el cambio habitual a números y símbolos). Lo que escribes se ve en una
+  etiqueta y se envía a la tele a la vez, cambio a cambio (borrar también).
+- **123 Números:** solo teclado numérico. Cada cifra se envía como una tecla numérica, así que sirve también para un PIN
+  o un canal aunque en la tele no haya un campo de texto.
+
+Hay un botón para borrar un carácter, otro para *Intro* y otro para borrar todo.
+
+- **Wi‑Fi:** el texto se inserta con el teclado de la propia tele (mensajes `remote_ime_*`), así que admite acentos, ñ y
+  cualquier carácter. La tele tiene que anunciar un campo de texto con foco: ve hasta él y pulsa OK. Hasta entonces el
+  campo del móvil está desactivado y la pantalla dice por qué.
+- **Bluetooth:** se escribe como con un teclado de PC con distribución US: letras, números y signos básicos, **sin
+  acentos ni ñ** (la pantalla avisa de los que omite).
+- Al abrir la pantalla empieza vacía: no lee lo que ya hubiera en el campo de la tele; el botón de borrar un carácter
+  actúa también sobre lo que ya estaba escrito allí.
+
 ## Compilar
 
 Requiere JDK 17+ y el SDK de Android (API 36; `sdk.dir` en `local.properties`).
@@ -44,6 +63,12 @@ Requiere JDK 17+ y el SDK de Android (API 36; `sdk.dir` en `local.properties`).
 - El emparejamiento Bluetooth lo hace Android (ajustes de Bluetooth del móvil / «Añadir accesorio» de la tele); la app
   muestra los dispositivos ya emparejados y se conecta al que elijas. **Conectado** significa que Android informa de que
   el enlace HID con esa tele está establecido; nunca se muestra conectado sin eso.
+- **Importante al emparejar:** la tele solo sabe que el móvil es un mando si el móvil ya se anuncia como tal cuando se
+  emparejan. Por eso: abre la app en Bluetooth antes de emparejar y, si emparejaste de otra forma, borra el móvil en la
+  tele y la tele en el móvil y empareja de nuevo. La app se mantiene anunciada mientras eliges tele, aunque vayas a los
+  ajustes de Bluetooth.
+- «Conectado» solo se muestra si el enlace aguanta 2 s abierto. Si la tele lo abre y lo cierra al instante tres veces
+  seguidas, la app deja de reintentar y explica que hay que volver a emparejar.
 - Se reconecta sola si la tele se apaga y vuelve, y solo vive mientras la app está en pantalla (al salir devuelve el
   papel HID al sistema).
 - Necesita Android 9+ y que ningún otro programa del móvil esté usando el papel «dispositivo HID». En Android 8 la opción
@@ -86,16 +111,22 @@ o volver a escribir la IP.
 4. **Wi‑Fi.** Apaga y enciende el Wi‑Fi del móvil (y, si puedes, reinicia la tele): el estado debe pasar a
    *Desconectado · reintentando* y volver solo a *Conectado*. Mientras esté desconectado los botones se ven apagados.
 
+### Escribir
+
+5. **Teclado.** Por Wi‑Fi: en la tele, ve hasta un campo de búsqueda y pulsa OK; en la app abre *Aa Teclado*: debe
+   activarse el campo y lo que escribas (con acentos y ñ) aparecer en la tele a la vez, también al borrar.
+6. **Números.** Abre *123 Números* y teclea un número donde haya un campo o un PIN. Repite por Bluetooth (sin acentos).
+
 ### Bluetooth
 
-5. **Emparejar.** En la app elige *Bluetooth*. En la tele: *Ajustes → Mandos y accesorios → Añadir accesorio*. En el
+7. **Emparejar.** En la app elige *Bluetooth*. En la tele: *Ajustes → Mandos y accesorios → Añadir accesorio*. En el
    móvil: *Abrir ajustes de Bluetooth*, toca la tele cuando aparezca y acepta en los dos lados. Vuelve a la app, toca la
    tele en la lista: el estado debe pasar a **Conectado a …**. (Si la tele no aparece o no deja conectar, ese es el
    resultado más importante de esta prueba: anótalo.)
-6. **Botones.** Prueba los mismos botones y la repetición al mantener. Atrás e Inicio son los más delicados: comprueba
+8. **Botones.** Prueba los mismos botones y la repetición al mantener. Atrás e Inicio son los más delicados: comprueba
    que hacen Atrás e Inicio de verdad en la Pi.
-7. **Reinicio de la app.** Ciérrala y ábrela: debe reconectar sin volver a emparejar.
-8. **Bluetooth.** Apaga y enciende el Bluetooth del móvil y, si puedes, la tele: debe pasar a *Desconectado ·
+9. **Reinicio de la app.** Ciérrala y ábrela: debe reconectar sin volver a emparejar.
+10. **Bluetooth.** Apaga y enciende el Bluetooth del móvil y, si puedes, la tele: debe pasar a *Desconectado ·
    reintentando* y volver a *Conectado* sola. Con el Bluetooth apagado debe decirlo y ofrecer activarlo.
 
 Si la tele deja de reconocer al móvil por Wi‑Fi, en la Pi: *Ajustes → Aplicaciones → Ver todas → Mostrar apps del sistema →

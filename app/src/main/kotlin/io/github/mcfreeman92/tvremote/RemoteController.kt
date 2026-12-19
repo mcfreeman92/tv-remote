@@ -48,7 +48,15 @@ class RemoteController(context: Context) : RemoteLink {
     private var mode: Job? = null
     private var identity: ClientIdentity? = null
     private val codes = Channel<String>(Channel.CONFLATED)
-    private val keys = Channel<Int>(KEY_BUFFER, BufferOverflow.DROP_OLDEST)
+    private sealed interface Out {
+        data class Key(val code: Int) : Out
+        data class Text(val text: String) : Out
+    }
+
+    private val keys = Channel<Out>(KEY_BUFFER, BufferOverflow.DROP_OLDEST)
+
+    private val _canType = MutableStateFlow(false)
+    override val canType: StateFlow<Boolean> = _canType.asStateFlow()
     private val networkBack = Channel<Unit>(Channel.CONFLATED)
 
     @Volatile private var session: RemoteSession? = null
@@ -94,7 +102,12 @@ class RemoteController(context: Context) : RemoteLink {
 
     /** Presses a key on the TV. Ignored unless the link is really up. */
     override fun press(keyCode: Int) {
-        if (_state.value is UiState.Connected) keys.trySend(keyCode)
+        if (_state.value is UiState.Connected) keys.trySend(Out.Key(keyCode))
+    }
+
+    /** Text goes in only once the TV has announced a focused text field: before that it would be ignored. */
+    override fun typeText(text: String) {
+        if (_state.value is UiState.Connected && _canType.value) keys.trySend(Out.Text(text))
     }
 
     fun pair(host: String, name: String?) = launchMode { pairing(host.trim(), name) }
@@ -228,6 +241,7 @@ class RemoteController(context: Context) : RemoteLink {
     /** Runs the link until it ends and returns why. Cancelling the caller closes the link. */
     private suspend fun serve(link: RemoteSession, onHeard: (String) -> Unit, onReady: () -> Unit): Throwable = coroutineScope {
         session = link
+        link.onTextField = { _canType.value = true }
         val reader = async(Dispatchers.IO) {
             try {
                 link.run(onHeard, onReady)
@@ -236,10 +250,13 @@ class RemoteController(context: Context) : RemoteLink {
             }
         }
         val sender = launch(Dispatchers.IO) {
-            for (code in keys) {
+            for (out in keys) {
                 if (_state.value !is UiState.Connected) continue
                 try {
-                    link.sendKey(code)
+                    when (out) {
+                        is Out.Key -> link.sendKey(out.code)
+                        is Out.Text -> link.sendText(out.text)
+                    }
                 } catch (e: TvRemoteException) {
                     break
                 }
@@ -249,6 +266,7 @@ class RemoteController(context: Context) : RemoteLink {
             reader.await()
         } finally {
             session = null
+            _canType.value = false
             link.close()
             sender.cancel()
         }

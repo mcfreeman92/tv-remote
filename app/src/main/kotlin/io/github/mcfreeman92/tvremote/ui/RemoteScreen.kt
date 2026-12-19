@@ -3,6 +3,7 @@ package io.github.mcfreeman92.tvremote.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import io.github.mcfreeman92.tvremote.R
 import io.github.mcfreeman92.tvremote.REMOTE_BUTTONS
 import io.github.mcfreeman92.tvremote.RemoteButton
 import io.github.mcfreeman92.tvremote.Slot
@@ -63,7 +66,7 @@ import kotlin.math.sin
 
 /** The remote, laid out like a conventional one. Everything looks off, and ignores touches, unless really connected. */
 @Composable
-fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onForget: () -> Unit) {
+fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onForget: () -> Unit, onText: () -> Unit, onNumbers: () -> Unit) {
     val buttons = remember { REMOTE_BUTTONS.associateBy { it.slot } }
     fun button(slot: Slot) = buttons.getValue(slot)
 
@@ -78,6 +81,11 @@ fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onF
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val side: Dp = minOf(maxWidth, maxHeight, 300.dp)
             DpadRing(buttons, enabled, onKey, Modifier.size(side))
+        }
+
+        Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TypingEntry("Aa", stringResource(R.string.action_text), enabled, onText, Modifier.weight(1f))
+            TypingEntry("123", stringResource(R.string.action_numbers), enabled, onNumbers, Modifier.weight(1f))
         }
 
         Row(Modifier.fillMaxWidth().height(176.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,6 +105,26 @@ fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onF
         TextButton(onClick = onForget, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text(forgetText, color = Palette.TextDim, fontSize = 14.sp)
         }
+    }
+}
+
+/** Opens the typing page: a text symbol and a name. Looks off, and does nothing, unless really connected. */
+@Composable
+private fun TypingEntry(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(shape)
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Outline, shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(symbol, color = Palette.Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

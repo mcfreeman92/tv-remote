@@ -79,10 +79,10 @@ class SessionsTest {
         }.apply { isDaemon = true }.start()
 
         assertTrue("TV never became ready", ready.await(10, TimeUnit.SECONDS))
-        // Only the features we want AND the TV supports (0x1FF: no app links) are enabled: ping + key + power + volume.
-        val enabled = RemoteSession.FEATURE_PING or RemoteSession.FEATURE_KEY or RemoteSession.FEATURE_POWER or RemoteSession.FEATURE_VOLUME
+        // Only the features we want AND the TV supports (0x1FF: no app links) are enabled: ping + key + ime + power + volume.
+        val enabled = RemoteSession.FEATURE_PING or RemoteSession.FEATURE_KEY or RemoteSession.FEATURE_IME or RemoteSession.FEATURE_POWER or RemoteSession.FEATURE_VOLUME
         assertEquals(enabled, log.configureCode1.get(5, TimeUnit.SECONDS))
-        assertEquals(99, log.setActive.get(5, TimeUnit.SECONDS))
+        assertEquals(103, log.setActive.get(5, TimeUnit.SECONDS))
         assertEquals(7, log.pong.get(5, TimeUnit.SECONDS)) // the ping value is echoed
 
         session.sendKey(19)
@@ -188,6 +188,44 @@ class SessionsTest {
 
         assertTrue(ready.await(10, TimeUnit.SECONDS))
         assertEquals(listOf("configure", "set_active", "other(50)", "start"), heard.toList())
+        session.close()
+    }
+
+    @Test(timeout = 30_000)
+    fun textIsInsertedWithTheCountersTheTvAnnounced() {
+        val (log, _) = tv.serveRemote(announceTextField = true)
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val field = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        session.onTextField = { field.countDown() }
+        Thread {
+            try {
+                session.run { ready.countDown() }
+            } catch (_: TvRemoteException) {
+            }
+        }.apply { isDaemon = true }.start()
+
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        assertTrue("the TV announced a text field", field.await(10, TimeUnit.SECONDS))
+        assertTrue(session.textFieldHeard)
+        session.sendText("hola ñ")
+        assertEquals(Triple("hola ñ", 5, 9), log.texts.poll(5, TimeUnit.SECONDS))
+        session.close()
+    }
+
+    @Test(timeout = 30_000)
+    fun noTextFieldIsClaimedUntilTheTvAnnouncesOne() {
+        tv.serveRemote()
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        Thread {
+            try {
+                session.run { ready.countDown() }
+            } catch (_: TvRemoteException) {
+            }
+        }.apply { isDaemon = true }.start()
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        assertTrue(!session.textFieldHeard)
         session.close()
     }
 }

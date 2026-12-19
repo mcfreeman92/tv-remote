@@ -2,10 +2,13 @@ package io.github.mcfreeman92.tvremote
 
 import android.app.Application
 import android.os.Build
+import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import io.github.mcfreeman92.tvremote.bt.BluetoothController
 import io.github.mcfreeman92.tvremote.bt.UnsupportedBluetooth
 import io.github.mcfreeman92.tvremote.data.Settings
+import io.github.mcfreeman92.tvremote.protocol.HidReports
+import io.github.mcfreeman92.tvremote.protocol.TextDiff
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +57,25 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun press(keyCode: Int) = link(_transport.value).press(keyCode)
 
     fun forget() = link(_transport.value).forget()
+
+    /**
+     * The text being typed on the phone went from [old] to [new]: do the same on the TV (Backspaces, then the new part).
+     * [numeric] types digits as number keys, which also works on screens that are not text fields (a PIN, a channel).
+     * Over Bluetooth only what a US keyboard has can be typed, so the rest is left out of both strings.
+     */
+    fun edit(old: String, new: String, numeric: Boolean) {
+        val onlyTypeable = _transport.value == Transport.BLUETOOTH && !numeric
+        val edit = if (onlyTypeable) TextDiff.between(old.filter(HidReports::canType), new.filter(HidReports::canType)) else TextDiff.between(old, new)
+        repeat(edit.deletes) { press(KeyEvent.KEYCODE_DEL) }
+        if (edit.insert.isEmpty()) return
+        if (numeric) {
+            for (c in edit.insert) if (c in '0'..'9') press(KeyEvent.KEYCODE_0 + (c - '0'))
+        } else {
+            link(_transport.value).typeText(edit.insert)
+        }
+    }
+
+    fun enter() = press(KeyEvent.KEYCODE_ENTER)
 
     override fun onCleared() {
         wifi.release()
