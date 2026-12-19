@@ -19,7 +19,7 @@ import javax.net.ssl.SSLSocket
  * The persistent control link to a paired TV. [run] blocks reading the TV's messages (it answers the handshake and
  * the pings itself) until the link ends, which it reports by throwing. [sendKey] may be called from any thread.
  */
-class RemoteSession private constructor(private val socket: SSLSocket) : Closeable {
+class RemoteSession private constructor(private val socket: SSLSocket, private val handshakeTimeoutMs: Int) : Closeable {
     private val input = BufferedInputStream(socket.inputStream)
     private val output = BufferedOutputStream(socket.outputStream)
     private val writeLock = Any()
@@ -27,27 +27,45 @@ class RemoteSession private constructor(private val socket: SSLSocket) : Closeab
     @Volatile private var closed = false
 
     /**
-     * Serves the link. [onReady] is called once, when the TV says it is ready for keys.
+     * Serves the link. [onReady] is called once, when the TV says it is ready for keys. [onHeard] names each handshake
+     * message the TV sends (`configure`, `set_active`, `start`, `error`, or `other`), so the UI can show how far it got.
      * Always ends with an exception: [TvRemoteException.NotAuthorized] if the TV dropped us before saying anything,
      * [TvRemoteException.TimedOut] if it went silent, [TvRemoteException.ConnectionClosed] otherwise.
      */
-    fun run(onReady: () -> Unit): Nothing {
+    fun run(onHeard: (String) -> Unit = {}, onReady: () -> Unit): Nothing {
         var ready = false
         var heardFromTv = false
-        socket.soTimeout = HANDSHAKE_TIMEOUT_MS
+        socket.soTimeout = handshakeTimeoutMs
         while (true) {
             val message = try {
                 RemoteMessage.parseDelimitedFrom(input)
             } catch (e: SocketTimeoutException) {
                 throw TvRemoteException.TimedOut()
             } catch (e: InvalidProtocolBufferException) {
-                // Closing the socket under a blocked read can surface as a truncated message.
-                throw if (closed) TvRemoteException.ConnectionClosed() else TvRemoteException.ProtocolError("Unreadable message from the TV")
+                // protobuf wraps the socket's own errors (a read timeout, a reset, a TLS alert) in this exception, and
+                // closing the socket under a blocked read surfaces as a truncated message.
+                throw when {
+                    closed -> TvRemoteException.ConnectionClosed()
+                    e.cause is SocketTimeoutException -> TvRemoteException.TimedOut()
+                    e.cause is IOException -> if (!heardFromTv) TvRemoteException.NotAuthorized() else TvRemoteException.ConnectionClosed()
+                    else -> TvRemoteException.ProtocolError("Unreadable message from the TV")
+                }
             } catch (e: IOException) {
                 throw if (closed) TvRemoteException.ConnectionClosed() else if (!heardFromTv) TvRemoteException.NotAuthorized() else TvRemoteException.ConnectionClosed()
             }
             if (message == null) throw if (!heardFromTv && !closed) TvRemoteException.NotAuthorized() else TvRemoteException.ConnectionClosed()
             heardFromTv = true
+            if (!ready && !message.hasRemotePingRequest()) {
+                onHeard(
+                    when {
+                        message.hasRemoteConfigure() -> "configure"
+                        message.hasRemoteSetActive() -> "set_active"
+                        message.hasRemoteStart() -> "start"
+                        message.hasRemoteError() -> "error"
+                        else -> "other"
+                    },
+                )
+            }
 
             when {
                 message.hasRemoteConfigure() -> {
@@ -111,7 +129,12 @@ class RemoteSession private constructor(private val socket: SSLSocket) : Closeab
         private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_VOLUME
         private const val PACKAGE_NAME = "atvremote"
         private const val APP_VERSION = "1.0.0"
-        private const val HANDSHAKE_TIMEOUT_MS = 10_000
+
+        /**
+         * How long the TV may stay silent while the link is being set up. Generous on purpose: a TV box starts its remote
+         * service on the first connection and that can take many seconds (the reference client waits without limit).
+         */
+        const val HANDSHAKE_TIMEOUT_MS = 30_000
         private const val IDLE_TIMEOUT_MS = 16_000
 
         /** Connects to the control service, accepting only the certificate stored when pairing. */
@@ -121,6 +144,7 @@ class RemoteSession private constructor(private val socket: SSLSocket) : Closeab
             pinnedServerCertificate: ByteArray,
             port: Int = TvRemote.REMOTE_PORT,
             timeoutMs: Int = 5_000,
-        ): RemoteSession = RemoteSession(Tls.connect(host, port, identity, ServerTrust(pinnedServerCertificate), timeoutMs))
+            handshakeTimeoutMs: Int = HANDSHAKE_TIMEOUT_MS,
+        ): RemoteSession = RemoteSession(Tls.connect(host, port, identity, ServerTrust(pinnedServerCertificate), timeoutMs), handshakeTimeoutMs)
     }
 }

@@ -140,4 +140,35 @@ class SessionsTest {
         } catch (e: TvRemoteException.ConnectionFailed) {
         }
     }
+
+    @Test(timeout = 30_000)
+    fun aSlowTvIsWaitedForAndTheStepsItSendsAreReported() {
+        tv.serveRemote(silentForMs = 1_500)
+        val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port, handshakeTimeoutMs = 5_000)
+        Thread {
+            try {
+                session.run(onHeard = { heard.add(it) }, onReady = { ready.countDown() })
+            } catch (_: TvRemoteException) {
+            }
+        }.apply { isDaemon = true }.start()
+
+        assertTrue("a TV slower than 1.5 s must not be given up on", ready.await(10, TimeUnit.SECONDS))
+        assertEquals(listOf("configure", "set_active", "start"), heard.toList())
+        session.close()
+    }
+
+    @Test(timeout = 30_000)
+    fun aTvThatNeverSaysAnythingEndsAsTimedOutAfterTheHandshakeTimeout() {
+        tv.serveRemote(silentForMs = 20_000)
+        val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port, handshakeTimeoutMs = 1_000)
+        try {
+            session.run(onHeard = { heard.add(it) }, onReady = { fail("must not become ready") })
+        } catch (e: TvRemoteException.TimedOut) {
+        }
+        assertTrue(heard.isEmpty())
+        session.close()
+    }
 }

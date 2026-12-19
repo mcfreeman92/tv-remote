@@ -92,7 +92,12 @@ class PairingSession private constructor(
         } catch (e: SocketTimeoutException) {
             throw TvRemoteException.TimedOut()
         } catch (e: InvalidProtocolBufferException) {
-            throw TvRemoteException.ProtocolError("Unreadable message from the TV")
+            // protobuf wraps the socket's own errors (a read timeout, a reset) in this exception.
+            throw when (e.cause) {
+                is SocketTimeoutException -> TvRemoteException.TimedOut()
+                is IOException -> TvRemoteException.ConnectionClosed()
+                else -> TvRemoteException.ProtocolError("Unreadable message from the TV")
+            }
         } catch (e: IOException) {
             throw TvRemoteException.ConnectionClosed()
         } ?: throw TvRemoteException.ConnectionClosed()

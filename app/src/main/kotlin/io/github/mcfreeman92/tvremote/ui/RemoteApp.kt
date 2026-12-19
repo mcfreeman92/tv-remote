@@ -111,6 +111,22 @@ private fun StatusLine(state: UiState) {
             Spacer(Modifier.width(10.dp))
             Text(text, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
+        val link = when (state) {
+            is UiState.Connecting -> state.link
+            is UiState.Disconnected -> state.link
+            else -> null
+        }
+        if (link != null) {
+            val heard = link.heard.joinToString(", ")
+            Text(
+                when {
+                    !link.secure -> stringResource(R.string.progress_opening)
+                    heard.isEmpty() -> stringResource(R.string.progress_waiting_tv)
+                    else -> stringResource(R.string.progress_heard, heard)
+                },
+                color = Palette.TextDim, fontSize = 13.sp, modifier = Modifier.padding(start = 22.dp, top = 2.dp),
+            )
+        }
         if (problem != null) {
             Text(problemText(problem), color = if (state is UiState.Disconnected) Palette.Bad else Palette.Warn, fontSize = 15.sp, modifier = Modifier.padding(start = 22.dp, top = 2.dp))
         }

@@ -79,7 +79,7 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
     }
 
     /** Control service: the usual handshake, one ping, then logs every key until the client leaves. */
-    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE): Pair<RemoteLog, CompletableFuture<Unit>> {
+    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE, silentForMs: Long = 0): Pair<RemoteLog, CompletableFuture<Unit>> {
         val log = RemoteLog()
         val done = async {
             accept().use { socket ->
@@ -89,6 +89,7 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
                     RemoteMessage.newBuilder().apply(build).build().writeDelimitedTo(output)
                     output.flush()
                 }
+                Thread.sleep(silentForMs) // a TV box whose remote service is still starting up
                 send { setRemoteConfigure(RemoteConfigure.newBuilder().setCode1(supportedFeatures)) }
                 log.configureCode1.complete(RemoteMessage.parseDelimitedFrom(input)!!.remoteConfigure.code1)
                 send { setRemoteSetActive(RemoteSetActive.newBuilder().setActive(supportedFeatures)) }

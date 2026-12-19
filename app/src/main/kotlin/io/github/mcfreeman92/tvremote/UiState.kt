@@ -21,6 +21,9 @@ enum class Problem {
     BtNoLink, // the TV does not answer over Bluetooth
 }
 
+/** How far the Wi‑Fi link got: the secure connection opened, and which setup messages the TV sent. Shown to explain a stall. */
+data class LinkProgress(val secure: Boolean = false, val heard: List<String> = emptyList())
+
 data class BtDevice(val address: String, val name: String)
 
 /** Exactly one of these is shown at any time; the remote only looks enabled in [Connected]. */
@@ -36,11 +39,11 @@ sealed interface UiState {
     data class BtSetup(val devices: List<BtDevice>, val problem: Problem? = null) : UiState
 
     /** Paired, opening the control link. */
-    data class Connecting(val tv: String) : UiState
+    data class Connecting(val tv: String, val link: LinkProgress = LinkProgress()) : UiState
 
     /** The TV said it is ready for keys. */
     data class Connected(val tv: String) : UiState
 
     /** Paired but the link is down; retrying by itself. */
-    data class Disconnected(val tv: String, val problem: Problem) : UiState
+    data class Disconnected(val tv: String, val problem: Problem, val link: LinkProgress = LinkProgress()) : UiState
 }

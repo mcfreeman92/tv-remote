@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Owns the connection to the TV and tells the UI the truth about it. It never reports [UiState.Connected] before the
@@ -175,15 +176,25 @@ class RemoteController(context: Context) : RemoteLink {
         var backoff = FIRST_RETRY_MS
         var notAuthorized = 0
         while (true) {
-            _state.value = UiState.Connecting(tv.label)
+            val progress = AtomicReference(LinkProgress())
+            _state.value = UiState.Connecting(tv.label, progress.get())
             while (keys.tryReceive().isSuccess) Unit // nothing pressed before this link may leak into it
             val failure: Throwable = try {
                 val link = withContext(Dispatchers.IO) { RemoteSession.open(tv.host, id, tv.certificate) }
-                serve(link) {
-                    backoff = FIRST_RETRY_MS
-                    notAuthorized = 0
-                    _state.value = UiState.Connected(tv.label)
-                }
+                progress.set(LinkProgress(secure = true))
+                _state.value = UiState.Connecting(tv.label, progress.get())
+                serve(
+                    link,
+                    onHeard = { step ->
+                        val now = progress.updateAndGet { it.copy(heard = it.heard + step) }
+                        _state.update { if (it is UiState.Connecting) it.copy(link = now) else it }
+                    },
+                    onReady = {
+                        backoff = FIRST_RETRY_MS
+                        notAuthorized = 0
+                        _state.value = UiState.Connected(tv.label)
+                    },
+                )
             } catch (e: TvRemoteException) {
                 e
             }
@@ -199,7 +210,7 @@ class RemoteController(context: Context) : RemoteLink {
                 }
                 else -> notAuthorized = 0
             }
-            _state.value = UiState.Disconnected(tv.label, problemOf(failure))
+            _state.value = UiState.Disconnected(tv.label, problemOf(failure), progress.get())
 
             // The address may have changed (DHCP): ask the network where the TV with this name is now.
             if (tv.name != null && failure !is TvRemoteException.NotAuthorized) {
@@ -215,11 +226,11 @@ class RemoteController(context: Context) : RemoteLink {
     }
 
     /** Runs the link until it ends and returns why. Cancelling the caller closes the link. */
-    private suspend fun serve(link: RemoteSession, onReady: () -> Unit): Throwable = coroutineScope {
+    private suspend fun serve(link: RemoteSession, onHeard: (String) -> Unit, onReady: () -> Unit): Throwable = coroutineScope {
         session = link
         val reader = async(Dispatchers.IO) {
             try {
-                link.run(onReady)
+                link.run(onHeard, onReady)
             } catch (t: Throwable) {
                 t
             }

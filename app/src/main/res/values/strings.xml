@@ -10,6 +10,11 @@
     <string name="status_connected">Conectado a %1$s</string>
     <string name="status_disconnected">Desconectado de %1$s · reintentando</string>
 
+    <!-- How far the Wi-Fi link got -->
+    <string name="progress_opening">Abriendo la conexión segura…</string>
+    <string name="progress_waiting_tv">Conexión segura abierta · esperando a la tele…</string>
+    <string name="progress_heard">Conexión segura abierta · la tele ha enviado: %1$s</string>
+
     <!-- Problems -->
     <string name="problem_cannot_reach">No se pudo conectar. ¿La tele está encendida y en la misma red Wi‑Fi?</string>
     <string name="problem_no_answer">La tele no respondió a tiempo.</string>
