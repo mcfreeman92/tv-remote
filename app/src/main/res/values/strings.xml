@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Control TV</string>
+
+    <!-- Status line -->
+    <string name="status_searching">Buscando tele…</string>
+    <string name="status_unpaired">Sin emparejar</string>
+    <string name="status_pairing">Emparejando con %1$s…</string>
+    <string name="status_connecting">Conectando con %1$s…</string>
+    <string name="status_connected">Conectado a %1$s</string>
+    <string name="status_disconnected">Desconectado de %1$s · reintentando</string>
+
+    <!-- Problems -->
+    <string name="problem_cannot_reach">No se pudo conectar. ¿La tele está encendida y en la misma red Wi‑Fi?</string>
+    <string name="problem_no_answer">La tele no respondió a tiempo.</string>
+    <string name="problem_link_closed">Se cortó la conexión con la tele.</string>
+    <string name="problem_not_paired">La tele ya no reconoce este móvil. Hay que emparejar de nuevo.</string>
+    <string name="problem_certificate_changed">La tele que responde ya no es la que emparejaste (o se restableció). Empareja de nuevo.</string>
+    <string name="problem_wrong_code">Código incorrecto. Revisa el que muestra la tele.</string>
+    <string name="problem_unexpected">La tele respondió algo inesperado.</string>
+    <string name="problem_no_mdns">No se pudo buscar tele en la red. Usa su dirección IP.</string>
+
+    <!-- Setup -->
+    <string name="setup_title">Empareja tu tele</string>
+    <string name="setup_step1">Enciende la tele y el móvil en la misma red Wi‑Fi.</string>
+    <string name="setup_step2">Elige tu tele de la lista, o escribe su dirección IP.</string>
+    <string name="setup_step3">La tele mostrará un código de 6 caracteres.</string>
+    <string name="setup_step4">Escríbelo aquí. Solo hay que hacerlo una vez.</string>
+    <string name="setup_found">Teles encontradas</string>
+    <string name="setup_none_yet">Buscando…</string>
+    <string name="setup_none_found">No se encontró ninguna. Prueba con la IP de la tele.</string>
+    <string name="setup_manual">O escribe su dirección IP</string>
+    <string name="setup_ip_label">IP de la tele</string>
+    <string name="action_pair">Emparejar</string>
+    <string name="action_pair_ip">Emparejar con esta IP</string>
+    <string name="action_search_again">Buscar de nuevo</string>
+
+    <!-- Pairing -->
+    <string name="pairing_title">Escribe el código de la tele</string>
+    <string name="pairing_starting">Conectando con la tele…</string>
+    <string name="pairing_look_at_tv">Mira la pantalla de la tele: debe mostrar un código de 6 caracteres (números y letras A–F).</string>
+    <string name="pairing_verifying">Comprobando el código…</string>
+    <string name="pairing_code_label">Código</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_cancel">Cancelar</string>
+
+    <!-- Remote -->
+    <string name="action_forget">Olvidar esta tele y emparejar de nuevo</string>
+</resources>
