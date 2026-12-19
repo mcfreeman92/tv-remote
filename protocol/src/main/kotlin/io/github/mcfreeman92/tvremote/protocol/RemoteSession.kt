@@ -1,0 +1,126 @@
+package io.github.mcfreeman92.tvremote.protocol
+
+import com.google.protobuf.InvalidProtocolBufferException
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteConfigure
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDeviceInfo
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteKeyInject
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteMessage
+import io.github.mcfreeman92.tvremote.protocol.proto.RemotePingResponse
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteSetActive
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.Closeable
+import java.io.IOException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLSocket
+
+/**
+ * The persistent control link to a paired TV. [run] blocks reading the TV's messages (it answers the handshake and
+ * the pings itself) until the link ends, which it reports by throwing. [sendKey] may be called from any thread.
+ */
+class RemoteSession private constructor(private val socket: SSLSocket) : Closeable {
+    private val input = BufferedInputStream(socket.inputStream)
+    private val output = BufferedOutputStream(socket.outputStream)
+    private val writeLock = Any()
+
+    @Volatile private var closed = false
+
+    /**
+     * Serves the link. [onReady] is called once, when the TV says it is ready for keys.
+     * Always ends with an exception: [TvRemoteException.NotAuthorized] if the TV dropped us before saying anything,
+     * [TvRemoteException.TimedOut] if it went silent, [TvRemoteException.ConnectionClosed] otherwise.
+     */
+    fun run(onReady: () -> Unit): Nothing {
+        var ready = false
+        var heardFromTv = false
+        socket.soTimeout = HANDSHAKE_TIMEOUT_MS
+        while (true) {
+            val message = try {
+                RemoteMessage.parseDelimitedFrom(input)
+            } catch (e: SocketTimeoutException) {
+                throw TvRemoteException.TimedOut()
+            } catch (e: InvalidProtocolBufferException) {
+                // Closing the socket under a blocked read can surface as a truncated message.
+                throw if (closed) TvRemoteException.ConnectionClosed() else TvRemoteException.ProtocolError("Unreadable message from the TV")
+            } catch (e: IOException) {
+                throw if (closed) TvRemoteException.ConnectionClosed() else if (!heardFromTv) TvRemoteException.NotAuthorized() else TvRemoteException.ConnectionClosed()
+            }
+            if (message == null) throw if (!heardFromTv && !closed) TvRemoteException.NotAuthorized() else TvRemoteException.ConnectionClosed()
+            heardFromTv = true
+
+            when {
+                message.hasRemoteConfigure() -> {
+                    features = WANTED_FEATURES and message.remoteConfigure.code1
+                    write(
+                        RemoteMessage.newBuilder().setRemoteConfigure(
+                            RemoteConfigure.newBuilder().setCode1(features).setDeviceInfo(
+                                RemoteDeviceInfo.newBuilder()
+                                    .setUnknown1(1).setUnknown2("1").setPackageName(PACKAGE_NAME).setAppVersion(APP_VERSION),
+                            ),
+                        ),
+                    )
+                }
+                message.hasRemoteSetActive() ->
+                    write(RemoteMessage.newBuilder().setRemoteSetActive(RemoteSetActive.newBuilder().setActive(features)))
+                message.hasRemotePingRequest() ->
+                    write(RemoteMessage.newBuilder().setRemotePingResponse(RemotePingResponse.newBuilder().setVal1(message.remotePingRequest.val1)))
+                message.hasRemoteStart() -> if (!ready) {
+                    ready = true
+                    socket.soTimeout = IDLE_TIMEOUT_MS // the TV pings every ~5 s: silence for this long means the link is dead
+                    onReady()
+                }
+                message.hasRemoteError() -> if (!ready) throw TvRemoteException.ProtocolError("The TV reported an error while connecting")
+            }
+        }
+    }
+
+    @Volatile private var features = 0
+
+    /** Presses and releases [keyCode] (an Android `KeyEvent.KEYCODE_*`). */
+    fun sendKey(keyCode: Int, direction: RemoteDirection = RemoteDirection.SHORT) {
+        write(
+            RemoteMessage.newBuilder().setRemoteKeyInject(
+                RemoteKeyInject.newBuilder().setKeyCodeValue(keyCode).setDirection(direction),
+            ),
+        )
+    }
+
+    private fun write(message: RemoteMessage.Builder) {
+        try {
+            synchronized(writeLock) {
+                message.build().writeDelimitedTo(output)
+                output.flush()
+            }
+        } catch (e: IOException) {
+            close()
+            throw TvRemoteException.ConnectionClosed("Could not send to the TV")
+        }
+    }
+
+    override fun close() {
+        closed = true
+        runCatching { socket.close() }
+    }
+
+    companion object {
+        const val FEATURE_PING = 1
+        const val FEATURE_KEY = 2
+        const val FEATURE_VOLUME = 64
+
+        private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_VOLUME
+        private const val PACKAGE_NAME = "atvremote"
+        private const val APP_VERSION = "1.0.0"
+        private const val HANDSHAKE_TIMEOUT_MS = 10_000
+        private const val IDLE_TIMEOUT_MS = 16_000
+
+        /** Connects to the control service, accepting only the certificate stored when pairing. */
+        fun open(
+            host: String,
+            identity: ClientIdentity,
+            pinnedServerCertificate: ByteArray,
+            port: Int = TvRemote.REMOTE_PORT,
+            timeoutMs: Int = 5_000,
+        ): RemoteSession = RemoteSession(Tls.connect(host, port, identity, ServerTrust(pinnedServerCertificate), timeoutMs))
+    }
+}

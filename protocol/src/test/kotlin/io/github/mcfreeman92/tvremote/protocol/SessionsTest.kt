@@ -1,0 +1,143 @@
+package io.github.mcfreeman92.tvremote.protocol
+
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
+import java.security.interfaces.RSAPublicKey
+import java.util.concurrent.TimeUnit
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** The client against a fake TV over real TLS sockets on the loopback interface. */
+class SessionsTest {
+    private val phone = SelfSignedCertificate.generate("phone")
+    private val tv = FakeTv()
+    private val host = "127.0.0.1"
+
+    @After
+    fun tearDown() = tv.close()
+
+    private fun validCode() = FakeTv.validCode(phone.certificate.publicKey as RSAPublicKey, tv.identity.certificate.publicKey as RSAPublicKey)
+
+    @Test(timeout = 30_000)
+    fun pairingSucceedsWithTheCodeShownOnTheTv() {
+        val code = validCode()
+        val served = tv.servePairing(code)
+        val pinned = PairingSession.open(host, phone, port = tv.port).use { session ->
+            session.begin("Mi móvil")
+            session.finish(code.lowercase())
+        }
+        served.get(10, TimeUnit.SECONDS)
+        assertArrayEquals(tv.serverCertificateDer, pinned)
+    }
+
+    @Test(timeout = 30_000)
+    fun aTypoIsCaughtWithoutAskingTheTvAndCanBeRetried() {
+        val code = validCode()
+        val served = tv.servePairing(code)
+        PairingSession.open(host, phone, port = tv.port).use { session ->
+            session.begin("Mi móvil")
+            val wrong = "%02X%s".format((code.substring(0, 2).toInt(16) + 1) and 0xFF, code.substring(2))
+            try {
+                session.finish(wrong)
+                fail("expected InvalidCode")
+            } catch (e: TvRemoteException.InvalidCode) {
+            }
+            session.finish(code) // same session, right code
+        }
+        served.get(10, TimeUnit.SECONDS)
+    }
+
+    @Test(timeout = 30_000)
+    fun aBadSecretRefusedByTheTvIsReportedAsInvalidCode() {
+        val code = validCode()
+        tv.servePairing(code, acceptSecret = false)
+        PairingSession.open(host, phone, port = tv.port).use { session ->
+            session.begin("Mi móvil")
+            try {
+                session.finish(code)
+                fail("expected InvalidCode")
+            } catch (e: TvRemoteException.InvalidCode) {
+            }
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun controlLinkHandshakesAnswersPingsAndSendsKeys() {
+        val (log, _) = tv.serveRemote()
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        val ended = java.util.concurrent.CompletableFuture<Throwable>()
+        Thread {
+            try {
+                session.run { ready.countDown() }
+            } catch (e: Throwable) {
+                ended.complete(e)
+            }
+        }.apply { isDaemon = true }.start()
+
+        assertTrue("TV never became ready", ready.await(10, TimeUnit.SECONDS))
+        // Only the features we want and the TV supports are enabled: ping + key + volume.
+        assertEquals(RemoteSession.FEATURE_PING or RemoteSession.FEATURE_KEY or RemoteSession.FEATURE_VOLUME, log.configureCode1.get(5, TimeUnit.SECONDS))
+        assertEquals(67, log.setActive.get(5, TimeUnit.SECONDS))
+        assertEquals(7, log.pong.get(5, TimeUnit.SECONDS)) // the ping value is echoed
+
+        session.sendKey(19)
+        session.sendKey(164, RemoteDirection.SHORT)
+        assertEquals(19 to RemoteDirection.SHORT_VALUE, log.keys.poll(5, TimeUnit.SECONDS))
+        assertEquals(164 to RemoteDirection.SHORT_VALUE, log.keys.poll(5, TimeUnit.SECONDS))
+
+        session.close()
+        val reason = ended.get(10, TimeUnit.SECONDS)
+        assertTrue("was $reason", reason is TvRemoteException.ConnectionClosed)
+    }
+
+    @Test(timeout = 30_000)
+    fun theTvLeavingEndsTheLinkWithConnectionClosed() {
+        val (log, done) = tv.serveRemote(closeWhenKeyCount = 1)
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        val ended = java.util.concurrent.CompletableFuture<Throwable>()
+        Thread { try { session.run { ready.countDown() } } catch (e: Throwable) { ended.complete(e) } }.apply { isDaemon = true }.start()
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        log.pong.get(5, TimeUnit.SECONDS) // the TV reads the pong before any key
+        session.sendKey(4)
+        done.get(10, TimeUnit.SECONDS)
+        val reason = ended.get(10, TimeUnit.SECONDS)
+        assertTrue("was $reason", reason is TvRemoteException.ConnectionClosed)
+    }
+
+    @Test(timeout = 30_000)
+    fun aDifferentTvCertificateIsRefused() {
+        tv.serveRemote()
+        val someoneElse = SelfSignedCertificate.generate("impostor").certificate.encoded
+        try {
+            RemoteSession.open(host, phone, someoneElse, port = tv.port)
+            fail("expected PinMismatch")
+        } catch (e: TvRemoteException.PinMismatch) {
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun aTvThatDropsUsRightAfterTlsMeansWeAreNotPaired() {
+        tv.serveAndHangUp()
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        try {
+            session.run { fail("must not become ready") }
+        } catch (e: TvRemoteException.NotAuthorized) {
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun nothingListeningIsAConnectionFailure() {
+        val port = tv.port
+        tv.close()
+        try {
+            RemoteSession.open(host, phone, tv.serverCertificateDer, port = port, timeoutMs = 2_000)
+            fail("expected ConnectionFailed")
+        } catch (e: TvRemoteException.ConnectionFailed) {
+        }
+    }
+}
