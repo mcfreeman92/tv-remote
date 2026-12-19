@@ -1,0 +1,65 @@
+# Control TV
+
+Control remoto por Wi‑Fi para una Android TV (Raspberry Pi 4 con LineageOS 24, Google TV). App Android para
+móvil, solo con los botones esenciales. No instala nada en la tele ni usa adb ni root.
+
+Habla el protocolo **Android TV Remote v2** (el de la app Google TV): emparejamiento en el puerto 6467 y control en
+el 6466, ambos sobre TLS con un certificado de cliente.
+
+## Botones (v1)
+
+Arriba, Abajo, Izquierda, Derecha, OK, Atrás, Inicio, Volumen +/−, Silencio y Reproducir/Pausa. Mantener pulsada una
+dirección o el volumen repite la pulsación. No hay botón de encendido: esta Pi no tiene modo de espera real.
+
+La lista está en una sola constante, `REMOTE_BUTTONS`, en `app/src/main/kotlin/.../RemoteButtons.kt`.
+
+## Compilar
+
+Requiere JDK 17+ y el SDK de Android (API 36; `sdk.dir` en `local.properties`).
+
+```bash
+./gradlew :protocol:test          # pruebas del protocolo
+./gradlew :app:assembleRelease    # app/build/outputs/apk/release/app-release.apk (firmado con la clave debug)
+```
+
+## Cómo está hecho
+
+- `protocol/`: Kotlin puro (JVM). Mensajes protobuf, emparejamiento, sesión de control, certificado de cliente y
+  repetición de teclas. Con pruebas, incluida una tele simulada sobre sockets TLS reales.
+- `app/`: Android (Jetpack Compose). Descubrimiento NSD, almacenamiento seguro, estados y pantallas.
+
+No se usa ninguna librería externa del protocolo: la referencia, [tronikos/androidtvremote2](https://github.com/tronikos/androidtvremote2)
+(Apache‑2.0), es de Python, y no se encontró un porte a Kotlin/Java mantenido. Se implementa el protocolo con los
+`.proto` reconstruidos de sus descriptores (mismos nombres y números de campo) y se siguen sus flujos.
+
+### Seguridad
+
+- La clave privada del móvil solo se guarda **cifrada** (AES‑GCM con una clave del Android Keystore que no sale de
+  él). Ni la clave ni el certificado van al repositorio ni a los logs.
+- El certificado de la tele que se ve al emparejar se fija: después solo se acepta ese. Si cambia, la app pide
+  emparejar de nuevo.
+- Permisos: solo `INTERNET` y `ACCESS_NETWORK_STATE`. Sin analítica ni anuncios. La conexión solo existe mientras la
+  app está en pantalla (sin servicio en segundo plano).
+
+### Si cambia la IP de la tele
+
+La IP es dinámica (DHCP). Si la tele anuncia su servicio por mDNS, la app la vuelve a encontrar por su nombre. Si se
+emparejó solo por IP manual y la tele no anuncia mDNS, no puede: hay que dejar una reserva DHCP para la Pi en el router
+o volver a escribir la IP.
+
+## Prueba contra la tele real (Raspberry Pi)
+
+0. **¿Anuncia mDNS?** En el móvil, abre la app sin emparejar: debe aparecer la tele en «Teles encontradas». Desde un PC
+   en la misma red también sirve `avahi-browse -rt _androidtvremote2._tcp` (Linux) o `dns-sd -B _androidtvremote2._tcp`
+   (macOS). Si no aparece, el camino principal es la IP manual (y conviene reservar la IP en el router).
+1. **Emparejar.** Elige la tele de la lista (o escribe su IP, p. ej. `192.168.8.110`), pulsa *Emparejar* y escribe el
+   código que aparece en la pantalla de la tele. El estado debe pasar a **Conectado a …**.
+2. **Botones.** Prueba cada botón de la tabla de arriba. Mantén pulsadas ▲ ▼ ◀ ▶ y Vol +/−: deben repetirse mientras
+   los mantienes y parar al soltar.
+3. **Reinicio de la app.** Ciérrala del todo y ábrela: debe pasar a *Conectando…* y luego *Conectado* **sin** pedir
+   emparejar otra vez.
+4. **Wi‑Fi.** Apaga y enciende el Wi‑Fi del móvil (y, si puedes, reinicia la tele): el estado debe pasar a
+   *Desconectado · reintentando* y volver solo a *Conectado*. Mientras esté desconectado los botones se ven apagados.
+
+Si la tele deja de reconocer al móvil, en la Pi: *Ajustes → Aplicaciones → Ver todas → Mostrar apps del sistema →
+Android TV Remote Service → Almacenamiento → Borrar datos*, y empareja de nuevo.
