@@ -47,7 +47,7 @@ class HidReportsTest {
 
     @Test
     fun `every button of the remote has a HID key, and reports have the size of the descriptor`() {
-        val androidKeyCodes = listOf(19, 20, 21, 22, 23, 4, 3, 24, 25, 164, 85)
+        val androidKeyCodes = listOf(19, 20, 21, 22, 23, 4, 3, 24, 25, 164, 85, 87, 88)
         for (code in androidKeyCodes) {
             val key = checkNotNull(HidReports.keyFor(code)) { "no HID key for Android key code $code" }
             val expectedBytes = if (key is HidReports.Key.Keyboard) 8 else 2
@@ -72,6 +72,8 @@ class HidReportsTest {
         assertArrayEquals(byteArrayOf(0x24, 0x02), HidReports.press(back).data) // AC Back = 0x0224
         assertArrayEquals(byteArrayOf(0x23, 0x02), HidReports.press(HidReports.keyFor(3)!!).data) // AC Home = 0x0223
         assertArrayEquals(byteArrayOf(0xE9.toByte(), 0), HidReports.press(HidReports.keyFor(24)!!).data) // Volume Up
+        assertArrayEquals(byteArrayOf(0xB5.toByte(), 0), HidReports.press(HidReports.keyFor(87)!!).data) // Next track
+        assertArrayEquals(byteArrayOf(0xB6.toByte(), 0), HidReports.press(HidReports.keyFor(88)!!).data) // Previous track
         assertArrayEquals(byteArrayOf(0, 0), HidReports.release(back).data)
     }
 

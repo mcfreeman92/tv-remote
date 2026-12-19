@@ -12,13 +12,15 @@ pantalla se elige el enlace (Wi‑Fi / Bluetooth); la elección se recuerda.
 
 ## Botones (v1)
 
-Arriba, Abajo, Izquierda, Derecha, OK, Atrás, Inicio, Volumen +/−, Silencio y Reproducir/Pausa. Mantener pulsada una
+Arriba, Abajo, Izquierda, Derecha, OK, Atrás, Inicio, Volumen +/−, Silencio, Reproducir/Pausa y salto atrás/adelante. Mantener pulsada una
 dirección o el volumen repite la pulsación. No hay botón de encendido: esta Pi no tiene modo de espera real.
 
-Con Bluetooth, OK se envía como *Enter*; Atrás, Inicio, volumen y reproducir/pausa, como teclas de «control de consumo»
+Con Bluetooth, OK se envía como *Enter*; Atrás, Inicio, volumen, reproducir/pausa y salto atrás/adelante, como teclas de «control de consumo»
 (`AC Back`, `AC Home`, …). Los mapas están en `HidReports.kt` (con pruebas).
 
-La lista está en una sola constante, `REMOTE_BUTTONS`, en `app/src/main/kotlin/.../RemoteButtons.kt`.
+Se dibujan como un mando convencional: cruceta redonda con OK en el centro, balancín de volumen y una fila multimedia
+con iconos. La tecla de cada hueco está en una sola constante, `REMOTE_BUTTONS`, en
+`app/src/main/kotlin/.../RemoteButtons.kt`.
 
 ## Compilar
 

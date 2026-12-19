@@ -64,12 +64,14 @@ object HidReports {
     private const val KEYCODE_VOLUME_UP = 24
     private const val KEYCODE_VOLUME_DOWN = 25
     private const val KEYCODE_MEDIA_PLAY_PAUSE = 85
+    private const val KEYCODE_MEDIA_NEXT = 87
+    private const val KEYCODE_MEDIA_PREVIOUS = 88
     private const val KEYCODE_VOLUME_MUTE = 164
 
     /**
      * Buttons over HID, by Android key code. OK is Enter (what a keyboard has; Android TV treats it as a click);
      * Back, Home, volume and play/pause are the consumer-control usages "AC Back", "AC Home", "Volume Up/Down",
-     * "Mute" and "Play/Pause".
+     * "Mute", "Play/Pause" and "Scan Next/Previous Track".
      */
     private val KEYS: Map<Int, Key> = mapOf(
         KEYCODE_DPAD_RIGHT to Key.Keyboard(0x4F),
@@ -83,6 +85,8 @@ object HidReports {
         KEYCODE_VOLUME_DOWN to Key.Consumer(0xEA),
         KEYCODE_VOLUME_MUTE to Key.Consumer(0xE2),
         KEYCODE_MEDIA_PLAY_PAUSE to Key.Consumer(0xCD),
+        KEYCODE_MEDIA_NEXT to Key.Consumer(0xB5), // Scan Next Track
+        KEYCODE_MEDIA_PREVIOUS to Key.Consumer(0xB6), // Scan Previous Track
     )
 
     /** The HID key for an Android key code, or null if this link cannot send it. */
