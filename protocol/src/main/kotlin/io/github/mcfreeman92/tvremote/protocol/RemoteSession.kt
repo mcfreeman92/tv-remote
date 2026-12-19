@@ -62,7 +62,7 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
                         message.hasRemoteSetActive() -> "set_active"
                         message.hasRemoteStart() -> "start"
                         message.hasRemoteError() -> "error"
-                        else -> "other"
+                        else -> "other(${firstFieldNumber(message.toByteArray())})"
                     },
                 )
             }
@@ -124,9 +124,29 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
     companion object {
         const val FEATURE_PING = 1
         const val FEATURE_KEY = 2
+        const val FEATURE_POWER = 32
         const val FEATURE_VOLUME = 64
+        const val FEATURE_APP_LINK = 512
 
-        private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_VOLUME
+        /**
+         * The features the reference client enables by default (minus the on-screen keyboard and voice, which this
+         * remote does not use). POWER and APP_LINK are only *enabled* here, never used: the TV reports its on/off state
+         * (the `start` message that makes the link ready) as part of them. There is still no power button.
+         */
+        private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_POWER or FEATURE_VOLUME or FEATURE_APP_LINK
+
+        /** The field number of the first field of a serialized message (for naming a message we have no definition for). */
+        private fun firstFieldNumber(bytes: ByteArray): Long {
+            var tag = 0L
+            var shift = 0
+            for (b in bytes) {
+                tag = tag or ((b.toLong() and 0x7F) shl shift)
+                if (b.toInt() and 0x80 == 0) return tag shr 3
+                shift += 7
+                if (shift > 35) break
+            }
+            return -1
+        }
         private const val PACKAGE_NAME = "atvremote"
         private const val APP_VERSION = "1.0.0"
 

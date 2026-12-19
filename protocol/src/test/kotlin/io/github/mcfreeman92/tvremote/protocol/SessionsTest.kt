@@ -79,9 +79,10 @@ class SessionsTest {
         }.apply { isDaemon = true }.start()
 
         assertTrue("TV never became ready", ready.await(10, TimeUnit.SECONDS))
-        // Only the features we want and the TV supports are enabled: ping + key + volume.
-        assertEquals(RemoteSession.FEATURE_PING or RemoteSession.FEATURE_KEY or RemoteSession.FEATURE_VOLUME, log.configureCode1.get(5, TimeUnit.SECONDS))
-        assertEquals(67, log.setActive.get(5, TimeUnit.SECONDS))
+        // Only the features we want AND the TV supports (0x1FF: no app links) are enabled: ping + key + power + volume.
+        val enabled = RemoteSession.FEATURE_PING or RemoteSession.FEATURE_KEY or RemoteSession.FEATURE_POWER or RemoteSession.FEATURE_VOLUME
+        assertEquals(enabled, log.configureCode1.get(5, TimeUnit.SECONDS))
+        assertEquals(99, log.setActive.get(5, TimeUnit.SECONDS))
         assertEquals(7, log.pong.get(5, TimeUnit.SECONDS)) // the ping value is echoed
 
         session.sendKey(19)
@@ -169,6 +170,24 @@ class SessionsTest {
         } catch (e: TvRemoteException.TimedOut) {
         }
         assertTrue(heard.isEmpty())
+        session.close()
+    }
+
+    @Test(timeout = 30_000)
+    fun aMessageWeHaveNoDefinitionForIsNamedByItsFieldNumber() {
+        tv.serveRemote(sendVolumeLevelBeforeStart = true)
+        val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val session = RemoteSession.open(host, phone, tv.serverCertificateDer, port = tv.port)
+        Thread {
+            try {
+                session.run(onHeard = { heard.add(it) }, onReady = { ready.countDown() })
+            } catch (_: TvRemoteException) {
+            }
+        }.apply { isDaemon = true }.start()
+
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        assertEquals(listOf("configure", "set_active", "other(50)", "start"), heard.toList())
         session.close()
     }
 }

@@ -79,7 +79,7 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
     }
 
     /** Control service: the usual handshake, one ping, then logs every key until the client leaves. */
-    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE, silentForMs: Long = 0): Pair<RemoteLog, CompletableFuture<Unit>> {
+    fun serveRemote(supportedFeatures: Int = 0x1FF, pingValue: Int = 7, closeWhenKeyCount: Int = Int.MAX_VALUE, silentForMs: Long = 0, sendVolumeLevelBeforeStart: Boolean = false): Pair<RemoteLog, CompletableFuture<Unit>> {
         val log = RemoteLog()
         val done = async {
             accept().use { socket ->
@@ -94,6 +94,11 @@ class FakeTv(val identity: ClientIdentity = SelfSignedCertificate.generate("fake
                 log.configureCode1.complete(RemoteMessage.parseDelimitedFrom(input)!!.remoteConfigure.code1)
                 send { setRemoteSetActive(RemoteSetActive.newBuilder().setActive(supportedFeatures)) }
                 log.setActive.complete(RemoteMessage.parseDelimitedFrom(input)!!.remoteSetActive.active)
+                if (sendVolumeLevelBeforeStart) {
+                    // A message this client has no definition for (field 50, remote_set_volume_level), as real TVs send.
+                    output.write(byteArrayOf(3, 0x92.toByte(), 0x03, 0x00))
+                    output.flush()
+                }
                 send { setRemoteStart(RemoteStart.newBuilder().setStarted(true)) }
                 send { setRemotePingRequest(RemotePingRequest.newBuilder().setVal1(pingValue)) }
                 log.pong.complete(RemoteMessage.parseDelimitedFrom(input)!!.remotePingResponse.val1)
