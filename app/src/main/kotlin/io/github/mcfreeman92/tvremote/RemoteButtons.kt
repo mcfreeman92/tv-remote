@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import androidx.annotation.DrawableRes
 
 /** Where a button sits on the remote. The screen draws each slot in its own place (the D-pad ring, the volume rocker…). */
-enum class Slot { Up, Down, Left, Right, Center, Back, Home, VolumeUp, VolumeDown, Mute, Previous, PlayPause, Next }
+enum class Slot { Up, Down, Left, Right, Center, Power, Back, Home, VolumeUp, VolumeDown, Mute, Previous, PlayPause, Next }
 
 /**
  * One button of the remote. [repeats]: holding it keeps pressing the key.
@@ -22,7 +22,7 @@ class RemoteButton(
 /**
  * THE list of buttons of the remote: which key each slot of the screen presses. Change a key here and the screen
  * follows (a slot missing from the list is simply not drawn as pressable).
- * There is no power button on purpose: the target TV box has no real standby and its effect is untested.
+ * Power sends KEYCODE_POWER, the same single key the Google TV app sends: the TV decides whether it turns on or off.
  */
 val REMOTE_BUTTONS: List<RemoteButton> = listOf(
     RemoteButton(Slot.Up, "▲", "Arriba", KeyEvent.KEYCODE_DPAD_UP, repeats = true),
@@ -31,6 +31,7 @@ val REMOTE_BUTTONS: List<RemoteButton> = listOf(
     RemoteButton(Slot.Right, "▶", "Derecha", KeyEvent.KEYCODE_DPAD_RIGHT, repeats = true),
     RemoteButton(Slot.Down, "▼", "Abajo", KeyEvent.KEYCODE_DPAD_DOWN, repeats = true),
 
+    RemoteButton(Slot.Power, "Encender / apagar", "Encender o apagar", KeyEvent.KEYCODE_POWER, R.drawable.ic_power),
     RemoteButton(Slot.Back, "Atrás", "Atrás", KeyEvent.KEYCODE_BACK, R.drawable.ic_back),
     RemoteButton(Slot.Home, "Inicio", "Inicio", KeyEvent.KEYCODE_HOME, R.drawable.ic_home),
 

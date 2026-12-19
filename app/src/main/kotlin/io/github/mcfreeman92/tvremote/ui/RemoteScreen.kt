@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -72,6 +73,8 @@ fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onF
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val power = button(Slot.Power)
+            KeyBox(power, enabled, onKey, CircleShape, Modifier.size(56.dp)) { IconOnly(power, 26.dp, Palette.Bad) }
             for (slot in listOf(Slot.Back, Slot.Home)) {
                 val b = button(slot)
                 KeyBox(b, enabled, onKey, RoundedCornerShape(28.dp), Modifier.weight(1f).fillMaxHeight()) { IconAndLabel(b) }
@@ -177,8 +180,8 @@ private fun KeyBox(
 }
 
 @Composable
-private fun IconOnly(button: RemoteButton, size: Dp) {
-    button.icon?.let { Icon(painterResource(it), contentDescription = null, tint = Palette.Text, modifier = Modifier.size(size)) }
+private fun IconOnly(button: RemoteButton, size: Dp, tint: Color = Palette.Text) {
+    button.icon?.let { Icon(painterResource(it), contentDescription = null, tint = tint, modifier = Modifier.size(size)) }
 }
 
 @Composable

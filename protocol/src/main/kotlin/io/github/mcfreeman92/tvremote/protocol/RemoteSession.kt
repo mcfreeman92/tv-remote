@@ -194,8 +194,8 @@ class RemoteSession private constructor(private val socket: SSLSocket, private v
 
         /**
          * The features the reference client enables by default (minus voice, which this remote does not use). IME is what
-         * makes the TV announce its focused text fields, so text can be typed from the phone. POWER and APP_LINK are only *enabled* here, never used: the TV reports its on/off state
-         * (the `start` message that makes the link ready) as part of them. There is still no power button.
+         * makes the TV announce its focused text fields, so text can be typed from the phone. POWER is enabled for the power key and APP_LINK is only *enabled* here, never used: the TV reports its on/off state
+         * (the `start` message that makes the link ready) as part of them.
          */
         private const val WANTED_FEATURES = FEATURE_PING or FEATURE_KEY or FEATURE_IME or FEATURE_POWER or FEATURE_VOLUME or FEATURE_APP_LINK
 

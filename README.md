@@ -8,8 +8,10 @@ Habla el protocolo **Android TV Remote v2** (el de la app Google TV): emparejami
 
 ## Botones (v1)
 
-Arriba, Abajo, Izquierda, Derecha, OK, Atrás, Inicio, Volumen +/−, Silencio, Reproducir/Pausa y salto atrás/adelante. Mantener pulsada una
-dirección o el volumen repite la pulsación. No hay botón de encendido: esta Pi no tiene modo de espera real.
+Encender/apagar, Arriba, Abajo, Izquierda, Derecha, OK, Atrás, Inicio, Volumen +/−, Silencio, Reproducir/Pausa y salto atrás/adelante. Mantener pulsada una
+dirección o el volumen repite la pulsación. El botón rojo de arriba a la izquierda envía la tecla POWER (la misma que
+la app Google TV): la tele decide si se enciende o se apaga. Ojo: una Raspberry Pi no tiene modo de espera real, así que *apagar* puede dejar la
+pantalla en reposo y la app en «Desconectado»; *encender* solo funciona si la tele sigue escuchando por Wi‑Fi (ver la lista de pruebas).
 
 Se dibujan como un mando convencional: cruceta redonda con OK en el centro, balancín de volumen y una fila multimedia
 con iconos. La tecla de cada hueco está en una sola constante, `REMOTE_BUTTONS`, en
@@ -85,6 +87,13 @@ o volver a escribir la IP.
 5. **Teclado.** En la tele, ve hasta un campo de búsqueda y pulsa OK; en la app abre *Aa Teclado*: debe
    activarse el campo y lo que escribas (con acentos y ñ) aparecer en la tele a la vez, también al borrar.
 6. **Números.** Abre *123 Números* y teclea un número donde haya un campo o un PIN.
+
+### Encender y apagar
+
+7. **Apagar.** Pulsa el botón rojo con la tele encendida: anota qué pasa (pantalla en reposo, apagado completo o nada).
+   La app debería pasar a *Desconectado · reintentando* y no marcar nunca *Conectado* mientras la tele no responda.
+8. **Encender.** Con la tele apagada, pulsa de nuevo el botón: si la Pi sigue escuchando por Wi‑Fi, la app vuelve sola a *Conectado* y la tele se enciende;
+   si no, habrá que encenderla a mano. Apunta cuál de los dos casos es.
 
 Si la tele deja de reconocer al móvil, en la Pi: *Ajustes → Aplicaciones → Ver todas → Mostrar apps del sistema →
 Android TV Remote Service → Almacenamiento → Borrar datos*, y empareja de nuevo.
