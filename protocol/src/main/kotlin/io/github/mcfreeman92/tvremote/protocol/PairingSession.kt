@@ -56,7 +56,7 @@ class PairingSession private constructor(
         val reply = try {
             receive()
         } catch (e: TvRemoteException.PairingRejected) {
-            if (e.status == OuterMessage.Status.STATUS_BAD_SECRET.number) throw TvRemoteException.InvalidCode()
+            if (e.status == OuterMessage.Status.STATUS_BAD_SECRET.number) throw TvRemoteException.InvalidCode(refusedByTv = true)
             throw e
         }
         if (!reply.hasSecretAck()) throw unexpected(reply)

@@ -17,8 +17,11 @@ sealed class TvRemoteException(message: String, cause: Throwable? = null) : Exce
     /** The TV dropped the link before saying anything: it does not recognise our client certificate. */
     class NotAuthorized : TvRemoteException("The TV closed the link before the handshake: not paired?")
 
-    /** The code typed does not match (checked locally, or refused by the TV). */
-    class InvalidCode : TvRemoteException("The pairing code is not valid")
+    /**
+     * The code typed does not match. [refusedByTv] false: caught locally (typo), nothing was sent and the same
+     * session can be retried. True: the TV refused it and has closed the session, so pairing must start over.
+     */
+    class InvalidCode(val refusedByTv: Boolean = false) : TvRemoteException("The pairing code is not valid")
 
     class PairingRejected(val status: Int) : TvRemoteException("The TV refused pairing (status $status)")
 
