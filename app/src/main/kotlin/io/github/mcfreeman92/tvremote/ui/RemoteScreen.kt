@@ -40,14 +40,14 @@ import io.github.mcfreeman92.tvremote.protocol.KeyRepeater
 
 /** The remote: big buttons that fill the screen, grouped so the thumb reaches them. Disabled unless really connected. */
 @Composable
-fun RemoteScreen(enabled: Boolean, onKey: (Int) -> Unit, onForget: () -> Unit) {
+fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onForget: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(0.34f).fillMaxWidth()) { ZoneGrid(Zone.Navigation, enabled, onKey) }
         Box(Modifier.weight(1.0f).fillMaxWidth()) { ZoneGrid(Zone.DPad, enabled, onKey) }
         Box(Modifier.weight(0.34f).fillMaxWidth()) { ZoneGrid(Zone.Volume, enabled, onKey) }
         Box(Modifier.weight(0.34f).fillMaxWidth()) { ZoneGrid(Zone.Media, enabled, onKey) }
         TextButton(onClick = onForget, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text(stringResource(R.string.action_forget), color = Palette.TextDim, fontSize = 14.sp)
+            Text(forgetText, color = Palette.TextDim, fontSize = 14.sp)
         }
     }
 }

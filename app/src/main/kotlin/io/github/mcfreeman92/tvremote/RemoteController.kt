@@ -33,7 +33,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Owns the connection to the TV and tells the UI the truth about it. It never reports [UiState.Connected] before the
  * TV said it is ready, and drops back as soon as the link breaks. It only runs while the app is on screen.
  */
-class RemoteController(context: Context) {
+class RemoteController(context: Context) : RemoteLink {
     private val appContext = context.applicationContext
     private val vault = IdentityVault(appContext)
     private val store = TvStore(appContext)
@@ -42,7 +42,7 @@ class RemoteController(context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<UiState>(UiState.Setup(emptyList(), searching = false))
-    val state: StateFlow<UiState> = _state.asStateFlow()
+    override val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var mode: Job? = null
     private var identity: ClientIdentity? = null
@@ -55,16 +55,21 @@ class RemoteController(context: Context) {
     // ---- Lifecycle -------------------------------------------------------------------------------
 
     /** The app came to the foreground. */
-    fun start() {
+    override fun start() {
         network.start(onAvailable = { networkBack.trySend(Unit) }, onLost = { session?.close() })
         if (mode?.isActive == true) return
         launchMode { enter() }
     }
 
     /** The app left the foreground: stop talking to the TV (a pairing in progress is kept, its code would expire). */
-    fun stop() {
+    override fun stop() {
+        if (_state.value is UiState.Pairing) return network.stop()
+        release()
+    }
+
+    /** Stops everything now, a pairing in progress included. */
+    override fun release() {
         network.stop()
-        if (_state.value is UiState.Pairing) return
         mode?.cancel()
         mode = null
         session?.close()
@@ -87,7 +92,7 @@ class RemoteController(context: Context) {
     // ---- Commands from the UI ------------------------------------------------------------------------
 
     /** Presses a key on the TV. Ignored unless the link is really up. */
-    fun press(keyCode: Int) {
+    override fun press(keyCode: Int) {
         if (_state.value is UiState.Connected) keys.trySend(keyCode)
     }
 
@@ -100,7 +105,7 @@ class RemoteController(context: Context) {
     fun searchAgain() = launchMode { setup() }
 
     /** Forgets the paired TV (and goes back to searching). */
-    fun forget() {
+    override fun forget() {
         store.clear()
         launchMode { setup() }
     }

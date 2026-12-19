@@ -98,7 +98,7 @@ fun SetupScreen(state: UiState.Setup, onPair: (host: String, name: String?) -> U
 }
 
 @Composable
-private fun Step(number: Int, text: String) {
+internal fun Step(number: Int, text: String) {
     Row(verticalAlignment = Alignment.Top) {
         Text("$number", color = Palette.Accent, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
         Text(text, color = Palette.Text, fontSize = 16.sp)

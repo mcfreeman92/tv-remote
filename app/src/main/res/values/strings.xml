@@ -20,6 +20,32 @@
     <string name="problem_unexpected">La tele respondió algo inesperado.</string>
     <string name="problem_no_mdns">No se pudo buscar tele en la red. Usa su dirección IP.</string>
 
+    <!-- Transport -->
+    <string name="transport_wifi">Wi‑Fi</string>
+    <string name="transport_bluetooth">Bluetooth</string>
+
+    <!-- Bluetooth -->
+    <string name="status_bt_choose">Bluetooth · elige la tele</string>
+    <string name="problem_bt_unsupported">Este móvil no puede hacer de mando Bluetooth (hace falta Android 9 o superior con perfil HID).</string>
+    <string name="problem_bt_off">El Bluetooth está apagado.</string>
+    <string name="problem_bt_no_permission">Falta el permiso de Bluetooth («Dispositivos cercanos»).</string>
+    <string name="problem_bt_busy">Otra app está usando el mando Bluetooth del móvil. Ciérrala e inténtalo de nuevo.</string>
+    <string name="problem_bt_no_link">La tele no responde por Bluetooth. ¿Está encendida, cerca y con el Bluetooth activo?</string>
+    <string name="bt_title">Conecta por Bluetooth</string>
+    <string name="bt_permission_why">Para hablar con la tele por Bluetooth, Android pide el permiso «Dispositivos cercanos». Solo se usa para eso.</string>
+    <string name="bt_how">El móvil se presenta a la tele como un teclado y un mando Bluetooth. No hace falta que estén en la misma red Wi‑Fi.</string>
+    <string name="bt_step1">En la tele: Ajustes → Mandos y accesorios → Añadir accesorio (deja esa pantalla abierta).</string>
+    <string name="bt_step2">En el móvil: abre los ajustes de Bluetooth y toca la tele cuando aparezca (o elige el móvil desde la tele). Acepta en los dos lados.</string>
+    <string name="bt_step3">Vuelve aquí y toca la tele en la lista. Solo hay que emparejar una vez.</string>
+    <string name="bt_paired">Dispositivos emparejados</string>
+    <string name="bt_none">No hay ninguno. Empareja primero la tele con los pasos de arriba.</string>
+    <string name="action_bt_permission">Dar permiso de Bluetooth</string>
+    <string name="action_bt_enable">Activar Bluetooth</string>
+    <string name="action_bt_settings">Abrir ajustes de Bluetooth</string>
+    <string name="action_connect">Conectar</string>
+    <string name="action_refresh_list">Actualizar lista</string>
+    <string name="action_retry">Reintentar</string>
+
     <!-- Setup -->
     <string name="setup_title">Empareja tu tele</string>
     <string name="setup_step1">Enciende la tele y el móvil en la misma red Wi‑Fi.</string>
@@ -46,4 +72,5 @@
 
     <!-- Remote -->
     <string name="action_forget">Olvidar esta tele y emparejar de nuevo</string>
+    <string name="action_forget_bt">Elegir otra tele</string>
 </resources>

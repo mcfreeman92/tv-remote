@@ -1,6 +1,10 @@
 package io.github.mcfreeman92.tvremote.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,22 +28,57 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mcfreeman92.tvremote.Problem
 import io.github.mcfreeman92.tvremote.R
-import io.github.mcfreeman92.tvremote.RemoteController
+import io.github.mcfreeman92.tvremote.RemoteViewModel
+import io.github.mcfreeman92.tvremote.Transport
 import io.github.mcfreeman92.tvremote.UiState
 
 @Composable
-fun RemoteApp(controller: RemoteController) {
-    val state by controller.state.collectAsStateWithLifecycle()
+fun RemoteApp(viewModel: RemoteViewModel) {
+    val transport by viewModel.transport.collectAsStateWithLifecycle()
+    val wifiState by viewModel.wifi.state.collectAsStateWithLifecycle()
+    val bluetoothState by viewModel.bluetooth.state.collectAsStateWithLifecycle()
+    val state = if (transport == Transport.WIFI) wifiState else bluetoothState
+    val wifi = viewModel.wifi
+
     Column(Modifier.fillMaxSize().background(Palette.Background).safeDrawingPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         StatusLine(state)
+        Spacer(Modifier.size(8.dp))
+        TransportSelector(transport, onChoose = viewModel::choose)
         Spacer(Modifier.size(12.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val s = state) {
-                is UiState.Setup -> SetupScreen(s, onPair = controller::pair, onSearchAgain = controller::searchAgain)
-                is UiState.Pairing -> PairingScreen(s, onSubmit = controller::submitCode, onCancel = controller::searchAgain)
-                is UiState.Connecting, is UiState.Disconnected, is UiState.Connected ->
-                    RemoteScreen(enabled = s is UiState.Connected, onKey = controller::press, onForget = controller::forget)
+                is UiState.Setup -> SetupScreen(s, onPair = wifi::pair, onSearchAgain = wifi::searchAgain)
+                is UiState.Pairing -> PairingScreen(s, onSubmit = wifi::submitCode, onCancel = wifi::searchAgain)
+                is UiState.BtSetup -> BluetoothSetupScreen(s, onChoose = viewModel.bluetooth::choose, onRefresh = viewModel.bluetooth::refresh)
+                is UiState.Connecting, is UiState.Disconnected, is UiState.Connected -> RemoteScreen(
+                    enabled = s is UiState.Connected,
+                    forgetText = stringResource(if (transport == Transport.WIFI) R.string.action_forget else R.string.action_forget_bt),
+                    onKey = viewModel::press,
+                    onForget = viewModel::forget,
+                )
+            }
+        }
+    }
+}
+
+/** Wi‑Fi or Bluetooth: how this phone reaches the TV. */
+@Composable
+private fun TransportSelector(selected: Transport, onChoose: (Transport) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((transport, label) in listOf(Transport.WIFI to R.string.transport_wifi, Transport.BLUETOOTH to R.string.transport_bluetooth)) {
+            val on = transport == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .background(if (on) Palette.SurfacePressed else Palette.Surface, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (on) Palette.Accent else Palette.Outline, RoundedCornerShape(14.dp))
+                    .clickable { onChoose(transport) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(label), color = if (on) Palette.Text else Palette.TextDim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -54,12 +93,14 @@ private fun StatusLine(state: UiState) {
             else -> Palette.Warn to stringResource(R.string.status_unpaired)
         }
         is UiState.Pairing -> Palette.Accent to stringResource(R.string.status_pairing, state.tv)
+        is UiState.BtSetup -> Palette.Warn to stringResource(R.string.status_bt_choose)
         is UiState.Connecting -> Palette.Warn to stringResource(R.string.status_connecting, state.tv)
         is UiState.Connected -> Palette.Good to stringResource(R.string.status_connected, state.tv)
         is UiState.Disconnected -> Palette.Bad to stringResource(R.string.status_disconnected, state.tv)
     }
     val problem = when (state) {
         is UiState.Setup -> state.problem
+        is UiState.BtSetup -> state.problem
         is UiState.Pairing -> state.problem
         is UiState.Disconnected -> state.problem
         else -> null
@@ -77,15 +118,20 @@ private fun StatusLine(state: UiState) {
 }
 
 @Composable
-internal fun problemText(problem: io.github.mcfreeman92.tvremote.Problem): String = stringResource(
+internal fun problemText(problem: Problem): String = stringResource(
     when (problem) {
-        io.github.mcfreeman92.tvremote.Problem.CannotReach -> R.string.problem_cannot_reach
-        io.github.mcfreeman92.tvremote.Problem.NoAnswer -> R.string.problem_no_answer
-        io.github.mcfreeman92.tvremote.Problem.LinkClosed -> R.string.problem_link_closed
-        io.github.mcfreeman92.tvremote.Problem.NotPaired -> R.string.problem_not_paired
-        io.github.mcfreeman92.tvremote.Problem.CertificateChanged -> R.string.problem_certificate_changed
-        io.github.mcfreeman92.tvremote.Problem.WrongCode -> R.string.problem_wrong_code
-        io.github.mcfreeman92.tvremote.Problem.Unexpected -> R.string.problem_unexpected
-        io.github.mcfreeman92.tvremote.Problem.NoMdns -> R.string.problem_no_mdns
+        Problem.CannotReach -> R.string.problem_cannot_reach
+        Problem.NoAnswer -> R.string.problem_no_answer
+        Problem.LinkClosed -> R.string.problem_link_closed
+        Problem.NotPaired -> R.string.problem_not_paired
+        Problem.CertificateChanged -> R.string.problem_certificate_changed
+        Problem.WrongCode -> R.string.problem_wrong_code
+        Problem.Unexpected -> R.string.problem_unexpected
+        Problem.NoMdns -> R.string.problem_no_mdns
+        Problem.BtUnsupported -> R.string.problem_bt_unsupported
+        Problem.BtOff -> R.string.problem_bt_off
+        Problem.BtNoPermission -> R.string.problem_bt_no_permission
+        Problem.BtBusy -> R.string.problem_bt_busy
+        Problem.BtNoLink -> R.string.problem_bt_no_link
     },
 )

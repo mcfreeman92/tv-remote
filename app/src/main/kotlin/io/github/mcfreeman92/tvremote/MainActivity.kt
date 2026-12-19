@@ -12,17 +12,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { RemoteTheme { RemoteApp(viewModel.controller) } }
+        setContent { RemoteTheme { RemoteApp(viewModel) } }
     }
 
     // The link to the TV only lives while the app is on screen: no background service.
     override fun onStart() {
         super.onStart()
-        viewModel.controller.start()
+        viewModel.start()
     }
 
     override fun onStop() {
-        viewModel.controller.stop()
+        viewModel.stop()
         super.onStop()
     }
 }
