@@ -22,6 +22,14 @@ Se dibujan como un mando convencional: cruceta redonda con OK en el centro, bala
 con iconos. La tecla de cada hueco está en una sola constante, `REMOTE_BUTTONS`, en
 `app/src/main/kotlin/.../RemoteButtons.kt`.
 
+## Fecha y hora de la tele
+
+El mando no puede cambiar el reloj de la tele (ni el protocolo Wi‑Fi ni el HID de Bluetooth tienen un comando para eso).
+El botón *Fecha y hora* abre una pantalla con la fecha, hora y zona horaria **de este móvil** (en vivo), un mini‑mando
+para moverte por los ajustes de la tele y, solo por Wi‑Fi, dos botones que le piden a la tele abrir *Fecha y hora* o
+*Ajustes* (`TvLinks` en `RemoteLink.kt`). La tele no confirma esa orden: si no abre nada, la pantalla trae los pasos
+manuales. Sin probar con la tele real; si no abre, ajustar los `intent:` de `TvLinks`.
+
 ## Compilar
 
 Requiere JDK 17+ y el SDK de Android (API 36; `sdk.dir` en `local.properties`).
@@ -83,19 +91,21 @@ o volver a escribir la IP.
    los mantienes y parar al soltar.
 3. **Reinicio de la app.** Ciérrala del todo y ábrela: debe pasar a *Conectando…* y luego *Conectado* **sin** pedir
    emparejar otra vez.
-4. **Wi‑Fi.** Apaga y enciende el Wi‑Fi del móvil (y, si puedes, reinicia la tele): el estado debe pasar a
+4. **Fecha y hora.** Toca *Fecha y hora*: debe verse la hora del móvil avanzando. Pulsa *Abrir «Fecha y hora» en la
+   tele*: anota si se abre esa pantalla, solo los ajustes, o nada (por Bluetooth el botón explica que no se puede).
+5. **Wi‑Fi.** Apaga y enciende el Wi‑Fi del móvil (y, si puedes, reinicia la tele): el estado debe pasar a
    *Desconectado · reintentando* y volver solo a *Conectado*. Mientras esté desconectado los botones se ven apagados.
 
 ### Bluetooth
 
-5. **Emparejar.** En la app elige *Bluetooth*. En la tele: *Ajustes → Mandos y accesorios → Añadir accesorio*. En el
+6. **Emparejar.** En la app elige *Bluetooth*. En la tele: *Ajustes → Mandos y accesorios → Añadir accesorio*. En el
    móvil: *Abrir ajustes de Bluetooth*, toca la tele cuando aparezca y acepta en los dos lados. Vuelve a la app, toca la
    tele en la lista: el estado debe pasar a **Conectado a …**. (Si la tele no aparece o no deja conectar, ese es el
    resultado más importante de esta prueba: anótalo.)
-6. **Botones.** Prueba los mismos botones y la repetición al mantener. Atrás e Inicio son los más delicados: comprueba
+7. **Botones.** Prueba los mismos botones y la repetición al mantener. Atrás e Inicio son los más delicados: comprueba
    que hacen Atrás e Inicio de verdad en la Pi.
-7. **Reinicio de la app.** Ciérrala y ábrela: debe reconectar sin volver a emparejar.
-8. **Bluetooth.** Apaga y enciende el Bluetooth del móvil y, si puedes, la tele: debe pasar a *Desconectado ·
+8. **Reinicio de la app.** Ciérrala y ábrela: debe reconectar sin volver a emparejar.
+9. **Bluetooth.** Apaga y enciende el Bluetooth del móvil y, si puedes, la tele: debe pasar a *Desconectado ·
    reintentando* y volver a *Conectado* sola. Con el Bluetooth apagado debe decirlo y ofrecer activarlo.
 
 Si la tele deja de reconocer al móvil por Wi‑Fi, en la Pi: *Ajustes → Aplicaciones → Ver todas → Mostrar apps del sistema →

@@ -85,6 +85,9 @@ class SessionsTest {
         assertEquals(99, log.setActive.get(5, TimeUnit.SECONDS))
         assertEquals(7, log.pong.get(5, TimeUnit.SECONDS)) // the ping value is echoed
 
+        assertTrue("0x1FF has no app links: the link must not claim it can launch", !session.canLaunchLinks)
+        session.launchLink("intent:#Intent;action=android.settings.DATE_SETTINGS;end")
+        assertEquals("intent:#Intent;action=android.settings.DATE_SETTINGS;end", log.links.poll(5, TimeUnit.SECONDS))
         session.sendKey(19)
         session.sendKey(164, RemoteDirection.SHORT)
         assertEquals(19 to RemoteDirection.SHORT_VALUE, log.keys.poll(5, TimeUnit.SECONDS))

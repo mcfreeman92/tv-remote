@@ -75,6 +75,25 @@
     <string name="action_confirm">Confirmar</string>
     <string name="action_cancel">Cancelar</string>
 
+    <!-- Date and time -->
+    <string name="action_date_time">Fecha y hora</string>
+    <string name="clock_title">Fecha y hora de la tele</string>
+    <string name="clock_phone">Fecha y hora de este móvil</string>
+    <string name="clock_zone">Zona horaria: %1$s (UTC%2$s)</string>
+    <string name="clock_intro">El mando no puede cambiar el reloj de la tele: se hace en sus ajustes. Aquí tienes la hora de este móvil para copiarla con el mando.</string>
+    <string name="clock_step1">En la tele: Inicio → Ajustes → Preferencias del dispositivo → Fecha y hora.</string>
+    <string name="clock_step2">Si la tele no tiene internet, desactiva «Fecha y hora automáticas».</string>
+    <string name="clock_step3">Elige «Establecer fecha» y «Establecer hora» y copia los valores de arriba con la cruceta.</string>
+    <string name="clock_step4">Revisa también la zona horaria.</string>
+    <string name="clock_mini_remote">Mando</string>
+    <string name="action_open_date_settings">Abrir «Fecha y hora» en la tele</string>
+    <string name="action_open_settings">Abrir los ajustes de la tele</string>
+    <string name="action_back_to_remote">Volver al mando</string>
+    <string name="launch_sent">Orden enviada. Mira la pantalla de la tele. La tele no confirma nada: si no se abrió, sigue los pasos de abajo con el mando.</string>
+    <string name="launch_not_connected">No hay conexión con la tele ahora mismo.</string>
+    <string name="launch_refused">La tele no permite abrir pantallas desde el mando. Sigue los pasos de abajo.</string>
+    <string name="launch_needs_wifi">Abrir los ajustes solo funciona por Wi‑Fi. Con Bluetooth, sigue los pasos de abajo con el mando.</string>
+
     <!-- Remote -->
     <string name="action_forget">Olvidar esta tele y emparejar de nuevo</string>
     <string name="action_forget_bt">Elegir otra tele</string>

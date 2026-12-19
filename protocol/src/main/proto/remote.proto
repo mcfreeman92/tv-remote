@@ -73,6 +73,10 @@ message RemoteError {
   RemoteMessage message = 2;
 }
 
+message RemoteAppLinkLaunchRequest {
+  string app_link = 1;
+}
+
 message RemoteMessage {
   RemoteConfigure remote_configure = 1;
   RemoteSetActive remote_set_active = 2;
@@ -81,4 +85,5 @@ message RemoteMessage {
   RemotePingResponse remote_ping_response = 9;
   RemoteKeyInject remote_key_inject = 10;
   RemoteStart remote_start = 40;
+  RemoteAppLinkLaunchRequest remote_app_link_launch_request = 90;
 }

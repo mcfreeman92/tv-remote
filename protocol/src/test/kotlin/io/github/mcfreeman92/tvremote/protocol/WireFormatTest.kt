@@ -3,6 +3,7 @@ package io.github.mcfreeman92.tvremote.protocol
 import io.github.mcfreeman92.tvremote.protocol.proto.Options
 import io.github.mcfreeman92.tvremote.protocol.proto.OuterMessage
 import io.github.mcfreeman92.tvremote.protocol.proto.PairingRequest
+import io.github.mcfreeman92.tvremote.protocol.proto.RemoteAppLinkLaunchRequest
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteDirection
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteKeyInject
 import io.github.mcfreeman92.tvremote.protocol.proto.RemoteMessage
@@ -30,6 +31,15 @@ class WireFormatTest {
             .setRemoteKeyInject(RemoteKeyInject.newBuilder().setKeyCodeValue(19).setDirection(RemoteDirection.SHORT))
             .build()
         assertArrayEquals(bytes(0x06, 0x52, 0x04, 0x08, 0x13, 0x10, 0x03), delimited(press))
+    }
+
+    @Test
+    fun launchLinkIsEncodedAsTheTvExpects() {
+        // remote_app_link_launch_request = field 90 (tag 0xD2 0x05), app_link = field 1 (tag 0x0A) = "a"
+        val launch = RemoteMessage.newBuilder()
+            .setRemoteAppLinkLaunchRequest(RemoteAppLinkLaunchRequest.newBuilder().setAppLink("a"))
+            .build()
+        assertArrayEquals(bytes(0x06, 0xD2, 0x05, 0x03, 0x0A, 0x01, 0x61), delimited(launch))
     }
 
     @Test

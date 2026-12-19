@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import io.github.mcfreeman92.tvremote.R
 import io.github.mcfreeman92.tvremote.REMOTE_BUTTONS
 import io.github.mcfreeman92.tvremote.RemoteButton
 import io.github.mcfreeman92.tvremote.Slot
@@ -63,7 +65,7 @@ import kotlin.math.sin
 
 /** The remote, laid out like a conventional one. Everything looks off, and ignores touches, unless really connected. */
 @Composable
-fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onForget: () -> Unit) {
+fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onForget: () -> Unit, onDateTime: () -> Unit) {
     val buttons = remember { REMOTE_BUTTONS.associateBy { it.slot } }
     fun button(slot: Slot) = buttons.getValue(slot)
 
@@ -94,8 +96,13 @@ fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onF
             }
         }
 
-        TextButton(onClick = onForget, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text(forgetText, color = Palette.TextDim, fontSize = 14.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onDateTime) {
+                Icon(painterResource(R.drawable.ic_clock), contentDescription = null, tint = Palette.TextDim, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_date_time), color = Palette.TextDim, fontSize = 14.sp)
+            }
+            TextButton(onClick = onForget) { Text(forgetText, color = Palette.TextDim, fontSize = 14.sp) }
         }
     }
 }
@@ -107,7 +114,7 @@ fun RemoteScreen(enabled: Boolean, forgetText: String, onKey: (Int) -> Unit, onF
  * its inside; [bordered] false lets a parent (the volume rocker) draw the outline instead.
  */
 @Composable
-private fun KeyBox(
+internal fun KeyBox(
     button: RemoteButton,
     enabled: Boolean,
     onKey: (Int) -> Unit,

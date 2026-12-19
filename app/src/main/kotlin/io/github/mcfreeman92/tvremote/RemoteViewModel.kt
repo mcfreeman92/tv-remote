@@ -55,6 +55,10 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun forget() = link(_transport.value).forget()
 
+    /** Opens a screen of the TV's Settings. Only the Wi‑Fi link can: Bluetooth only sends keys. */
+    fun openOnTv(link: String): LaunchResult =
+        if (_transport.value == Transport.WIFI) wifi.openOnTv(link) else LaunchResult.NeedsWifi
+
     override fun onCleared() {
         wifi.release()
         bluetooth.release()

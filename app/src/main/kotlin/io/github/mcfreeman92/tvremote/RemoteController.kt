@@ -97,6 +97,15 @@ class RemoteController(context: Context) : RemoteLink {
         if (_state.value is UiState.Connected) keys.trySend(keyCode)
     }
 
+    /** Asks the TV to open [link]. Only a live control link can; the TV does not say whether it did. */
+    fun openOnTv(link: String): LaunchResult {
+        val live = session
+        if (_state.value !is UiState.Connected || live == null) return LaunchResult.NotConnected
+        if (!live.canLaunchLinks) return LaunchResult.TvRefusesLinks
+        scope.launch(Dispatchers.IO) { runCatching { live.launchLink(link) } }
+        return LaunchResult.Sent
+    }
+
     fun pair(host: String, name: String?) = launchMode { pairing(host.trim(), name) }
 
     fun submitCode(code: String) {
