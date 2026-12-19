@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Owns the connection to the TV and tells the UI the truth about it. It never reports [UiState.Connected] before the
  * TV said it is ready, and drops back as soon as the link breaks. It only runs while the app is on screen.
  */
-class RemoteController(context: Context) : RemoteLink {
+class RemoteController(context: Context) {
     private val appContext = context.applicationContext
     private val vault = IdentityVault(appContext)
     private val store = TvStore(appContext)
@@ -43,7 +43,7 @@ class RemoteController(context: Context) : RemoteLink {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<UiState>(UiState.Setup(emptyList(), searching = false))
-    override val state: StateFlow<UiState> = _state.asStateFlow()
+    val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var mode: Job? = null
     private var identity: ClientIdentity? = null
@@ -56,7 +56,7 @@ class RemoteController(context: Context) : RemoteLink {
     private val keys = Channel<Out>(KEY_BUFFER, BufferOverflow.DROP_OLDEST)
 
     private val _canType = MutableStateFlow(false)
-    override val canType: StateFlow<Boolean> = _canType.asStateFlow()
+    val canType: StateFlow<Boolean> = _canType.asStateFlow()
     private val networkBack = Channel<Unit>(Channel.CONFLATED)
 
     @Volatile private var session: RemoteSession? = null
@@ -64,20 +64,20 @@ class RemoteController(context: Context) : RemoteLink {
     // ---- Lifecycle -------------------------------------------------------------------------------
 
     /** The app came to the foreground. */
-    override fun start() {
+    fun start() {
         network.start(onAvailable = { networkBack.trySend(Unit) }, onLost = { session?.close() })
         if (mode?.isActive == true) return
         launchMode { enter() }
     }
 
     /** The app left the foreground: stop talking to the TV (a pairing in progress is kept, its code would expire). */
-    override fun stop() {
+    fun stop() {
         if (_state.value is UiState.Pairing) return network.stop()
         release()
     }
 
     /** Stops everything now, a pairing in progress included. */
-    override fun release() {
+    fun release() {
         network.stop()
         mode?.cancel()
         mode = null
@@ -101,12 +101,12 @@ class RemoteController(context: Context) : RemoteLink {
     // ---- Commands from the UI ------------------------------------------------------------------------
 
     /** Presses a key on the TV. Ignored unless the link is really up. */
-    override fun press(keyCode: Int) {
+    fun press(keyCode: Int) {
         if (_state.value is UiState.Connected) keys.trySend(Out.Key(keyCode))
     }
 
     /** Text goes in only once the TV has announced a focused text field: before that it would be ignored. */
-    override fun typeText(text: String) {
+    fun typeText(text: String) {
         if (_state.value is UiState.Connected && _canType.value) keys.trySend(Out.Text(text))
     }
 
@@ -119,7 +119,7 @@ class RemoteController(context: Context) : RemoteLink {
     fun searchAgain() = launchMode { setup() }
 
     /** Forgets the paired TV (and goes back to searching). */
-    override fun forget() {
+    fun forget() {
         store.clear()
         launchMode { setup() }
     }

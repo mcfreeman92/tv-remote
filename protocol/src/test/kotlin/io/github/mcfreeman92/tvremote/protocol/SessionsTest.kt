@@ -208,6 +208,7 @@ class SessionsTest {
         assertTrue(ready.await(10, TimeUnit.SECONDS))
         assertTrue("the TV announced a text field", field.await(10, TimeUnit.SECONDS))
         assertTrue(session.textFieldHeard)
+        log.pong.get(5, TimeUnit.SECONDS) // the fake TV reads one message as the pong: do not let the text overtake it
         session.sendText("hola ñ")
         assertEquals(Triple("hola ñ", 5, 9), log.texts.poll(5, TimeUnit.SECONDS))
         session.close()

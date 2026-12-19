@@ -18,11 +18,11 @@ class MainActivity : ComponentActivity() {
     // The link to the TV only lives while the app is on screen: no background service.
     override fun onStart() {
         super.onStart()
-        viewModel.start()
+        viewModel.controller.start()
     }
 
     override fun onStop() {
-        viewModel.stop()
+        viewModel.controller.stop()
         super.onStop()
     }
 }

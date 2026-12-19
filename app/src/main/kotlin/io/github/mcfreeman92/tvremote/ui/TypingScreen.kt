@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.remember
 import io.github.mcfreeman92.tvremote.R
-import io.github.mcfreeman92.tvremote.protocol.HidReports
 
 /**
  * Typing on the phone's own keyboard while it is mirrored on the TV. [numeric] gives a number pad only; otherwise the
@@ -52,7 +51,6 @@ fun TypingScreen(
     numeric: Boolean,
     connected: Boolean,
     canType: Boolean,
-    bluetooth: Boolean,
     onEdit: (old: String, new: String, numeric: Boolean) -> Unit,
     onKey: (Int) -> Unit,
     onEnter: () -> Unit,
@@ -79,8 +77,6 @@ fun TypingScreen(
         }
     }
 
-    val skipped = if (bluetooth && !numeric) text.filterNot(HidReports::canType).toSet().joinToString(" ") else ""
-
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.action_back_to_remote), color = Palette.TextDim, fontSize = 14.sp) }
         Text(
@@ -93,7 +89,6 @@ fun TypingScreen(
                     !connected -> R.string.typing_hint_offline
                     !canType -> R.string.typing_hint_wifi_no_field
                     numeric -> R.string.typing_hint_numbers
-                    bluetooth -> R.string.typing_hint_bluetooth
                     else -> R.string.typing_hint_ready
                 },
             ),
@@ -119,7 +114,6 @@ fun TypingScreen(
                 }
             }
         }
-        if (skipped.isNotEmpty()) Text(stringResource(R.string.typing_skipped, skipped), color = Palette.Warn, fontSize = 14.sp)
 
         OutlinedTextField(
             value = text,
