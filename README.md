@@ -63,3 +63,9 @@ o volver a escribir la IP.
 
 Si la tele deja de reconocer al móvil, en la Pi: *Ajustes → Aplicaciones → Ver todas → Mostrar apps del sistema →
 Android TV Remote Service → Almacenamiento → Borrar datos*, y empareja de nuevo.
+
+## Licencia
+
+[Apache License 2.0](LICENSE). El protocolo sigue el comportamiento de
+[tronikos/androidtvremote2](https://github.com/tronikos/androidtvremote2) (Apache-2.0), cuyos `.proto` se
+reconstruyeron para este proyecto.
