@@ -62,7 +62,18 @@ No se usa ninguna librería externa del protocolo: la referencia, [tronikos/andr
 - Permisos: solo `INTERNET` y `ACCESS_NETWORK_STATE`. Sin analítica ni anuncios. La conexión solo existe mientras la
   app está en pantalla (sin servicio en segundo plano).
 
-### Si cambia la IP de la tele
+### Versiones automáticas
+
+Cada vez que se sube código a `main` o a una rama `feature/*`, GitHub Actions (`.github/workflows/build-apk.yml`) pasa los tests,
+compila el APK con el siguiente número de versión consecutivo (`0.1.1`, `0.1.2`…, y el código de versión sube igual) y lo publica en
+**Releases**: descarga el último `control-tv-0.1.N.apk` desde el móvil y ábrelo; se instala encima de la anterior y conserva el emparejamiento.
+Las de ramas `feature/*` salen marcadas como *pre-release*.
+
+Para que cada APK se pueda instalar encima del anterior hace falta firmarlos siempre con la misma clave. Esa clave va en el secreto del repositorio
+`ANDROID_KEYSTORE_BASE64` (*Settings → Secrets and variables → Actions*): el contenido en base64 de un `debug.keystore`.
+Sin ese secreto el workflow falla a propósito. No hay que meter nunca el keystore en el repositorio.
+
+## Si cambia la IP de la tele
 
 La IP es dinámica (DHCP). Si la tele anuncia su servicio por mDNS, la app la vuelve a encontrar por su nombre. Si se
 emparejó solo por IP manual y la tele no anuncia mDNS, no puede: hay que dejar una reserva DHCP para la Pi en el router
